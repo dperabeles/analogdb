@@ -1,6 +1,6 @@
 # Aviso de Privacidad — Analog Archive
 
-**Última actualización:** 23 de noviembre de 2026 · en vigor desde el 23 de noviembre de 2026
+**Última actualización:** 2 de diciembre de 2026 · en vigor desde el 2 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -37,7 +37,8 @@ Si tienes preguntas sobre este aviso o sobre cómo manejamos tus datos, puedes e
 
 Los datos que ingresas voluntariamente al catalogar tus rollos de fotografía:
 
-- **Rollos:** film, formato físico (35mm, 120, Super 8, 16mm, 110, Large Format), ISO, fechas (cargado, expuesto, enviado a revelar, revelado), push/pull, rating, notas, locaciones (texto libre, no GPS), tipos de fotografía, tags, y la cuenta de fotogramas que llevas
+- **Rollos:** film, formato físico (35mm, 120, Super 8, 16mm, 110, Large Format), ISO, fechas (cargado, expuesto, enviado a revelar, revelado), push/pull, rating, notas, lugares (ver abajo), tipos de fotografía, tags, y la cuenta de fotogramas que llevas
+- **Lugares:** el nombre de cada lugar de tus rollos. Si lo eliges de las sugerencias de Apple Maps, guardamos también sus coordenadas, su país y región, su nombre en los idiomas en que usas la app y, cuando Apple lo da, su identificador. Son las de la ciudad o el sitio que eliges, nunca las de dónde estás. Solo los ves tú
 - **Cámaras:** fabricante, modelo, formato soportado y, en cámaras de 120, el tamaño del negativo; tipo, montura, si la sigues teniendo, fecha de adquisición y, si quieres, su número de serie
 - **Lentes:** montura, distancia focal, apertura máxima y, si quieres, su número de serie
 - **Inventario y costos (opcional):** si decides usarlos, guardamos el film que compras y aún no usas (film, formato, cantidad y caducidad impresa), el precio por unidad, la moneda y la fecha de cada compra; lo que pagaste por revelar y escanear cada rollo (importe, moneda, fecha y laboratorio); el precio y la fecha de compra de tus cámaras y lentes; y tu moneda predeterminada. Son datos que capturas tú, solo los ves tú y no los compartimos con nadie
@@ -68,7 +69,7 @@ Los datos que ingresas voluntariamente al catalogar tus rollos de fotografía:
 - **No recolectamos datos biométricos** (Face ID y Touch ID los maneja iOS directamente para autenticación; no los recibimos).
 - **No usamos Google Analytics, Mixpanel, Amplitude, PostHog ni ninguna herramienta de analytics de tracking** en la versión actual.
 - **No tenemos Facebook Pixel, Google Ads tag, ni pixels de marketing**.
-- **No recolectamos geolocalización GPS** del dispositivo. Las "locaciones" en rollos son texto libre que tú escribes, no coordenadas.
+- **No recolectamos geolocalización GPS** del dispositivo ni pedimos permiso de ubicación. Los lugares de tus rollos son los que tú escribes o eliges; si eliges uno del mapa, sus coordenadas son las de ese lugar, no las de tu teléfono.
 - **No vendemos datos a anunciantes ni a brokers de información.**
 
 ---
@@ -100,6 +101,7 @@ Compartimos datos limitados con los siguientes **proveedores de servicio** (proc
 - **Vercel** — hosting del sitio web. Recibe requests HTTP de tu navegador
 - **Apple** — solo cuando usas Sign in with Apple. Apple recibe que abriste sesión en Analog Archive y nos devuelve un identificador anónimo. Nosotros no compartimos tu contenido con Apple
 - **Google** — solo cuando usas Sign in with Google. Aplican las mismas restricciones
+- **Apple Maps** — solo en la app de iOS, cuando buscas un lugar: lo que escribes en el buscador de lugares se envía a Apple desde tu teléfono para sugerirte lugares, y la app le pide a Apple el nombre de tus lugares en el idioma de la app. Apple no recibe tu cuenta ni tus rollos
 
 Todos estos proveedores tienen **Data Processing Agreements (DPAs)** con Standard Contractual Clauses (SCCs) aprobadas por la Comisión Europea para transferencias internacionales (ver sección 11).
 
