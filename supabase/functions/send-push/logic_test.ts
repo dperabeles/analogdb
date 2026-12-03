@@ -63,17 +63,26 @@ Deno.test("buildMessage: nothing to say when no roll is waiting any more", () =>
   assertEquals(buildMessage(row({ develop_count: null })), null);
 });
 
-Deno.test("buildMessage: policy notice uses its own title and summary", () => {
+Deno.test("buildMessage: a policy push is short and the same for every notice", () => {
+  // Diego, 3-dic: the lock screen cut the summary and did not say why it
+  // came. The push only says what happened; the inbox keeps the detail.
   const p = row({
     kind: "policy_change",
     develop_count: null,
-    title_es: "Cambios",
-    title_en: "Changes",
-    summary_es: "Resumen",
-    summary_en: "Summary",
+    title_es: "Lugares con mapa",
+    title_en: "Places on the map",
+    summary_es: "Un resumen largo que no cabe en la pantalla bloqueada.",
+    summary_en: "A long summary that does not fit the lock screen.",
   });
-  assertEquals(buildMessage(p), { title: "Cambios", body: "Resumen" });
-  assertEquals(buildMessage({ ...p, locale: "en-GB" }), { title: "Changes", body: "Summary" });
+  assertEquals(buildMessage(p), {
+    title: "Actualizamos nuestras políticas",
+    body: "Abre Analog Archive y revisa en tu buzón qué cambió.",
+  });
+  assertEquals(buildMessage({ ...p, locale: "en-GB" }), {
+    title: "We updated our policies",
+    body: "Open Analog Archive to see what changed in your inbox.",
+  });
+  // A notice that lost its text still sends nothing.
   assertEquals(buildMessage({ ...p, title_es: null }), null);
 });
 
