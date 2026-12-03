@@ -55,7 +55,7 @@ function english(locale: string): boolean {
   return locale.toLowerCase().startsWith("en");
 }
 
-/** Same copy as the inbox. Never roll codes, names or notes. */
+/** Never roll codes, names or notes. */
 export function buildMessage(row: ClaimRow): { title: string; body: string } | null {
   const en = english(row.locale);
   if (row.kind === "develop_reminder") {
@@ -65,10 +65,13 @@ export function buildMessage(row: ClaimRow): { title: string; body: string } | n
       ? { title: "Your next development.", body: n === 1 ? "You have 1 film to develop." : `You have ${n} films to develop.` }
       : { title: "Tu siguiente revelado.", body: n === 1 ? "Tienes 1 film por revelar." : `Tienes ${n} films por revelar.` };
   }
-  const title = en ? row.title_en : row.title_es;
-  const body = en ? row.summary_en : row.summary_es;
-  if (!title || !body) return null;
-  return { title, body };
+  // The lock screen cuts a long summary and does not say why it came
+  // (Diego, 3-dic): the push says only that the policies changed, the same
+  // for every notice; the inbox keeps the notice's own title and summary.
+  if (!(en ? row.title_en : row.title_es) || !(en ? row.summary_en : row.summary_es)) return null;
+  return en
+    ? { title: "We updated our policies", body: "Open Analog Archive to see what changed in your inbox." }
+    : { title: "Actualizamos nuestras políticas", body: "Abre Analog Archive y revisa en tu buzón qué cambió." };
 }
 
 export function decide(now: Date, row: ClaimRow): Decision {
