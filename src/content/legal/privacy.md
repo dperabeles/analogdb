@@ -39,6 +39,7 @@ Los datos que ingresas voluntariamente al catalogar tus rollos de fotografía:
 
 - **Rollos:** film, formato físico (35mm, 120, Super 8, 16mm, 110, Large Format), ISO, fechas (cargado, expuesto, enviado a revelar, revelado), push/pull, rating, notas, lugares (ver abajo), tipos de fotografía, tags, y la cuenta de fotogramas que llevas
 - **Lugares:** el nombre de cada lugar de tus rollos. Si lo eliges de las sugerencias de Apple Maps, guardamos también sus coordenadas, su país y región, su nombre en los idiomas en que usas la app y, cuando Apple lo da, su identificador. Son las de la ciudad o el sitio que eliges, nunca las de dónde estás. Solo los ves tú
+- **Ubicación de fotogramas:** si la agregas, el punto (latitud y longitud), su precisión, cómo se obtuvo (tu teléfono, el mapa o copiada de otro fotograma), cuándo se guardó y la dirección que Apple da para ese punto. Solo la ves tú
 - **Cámaras:** fabricante, modelo, formato soportado y, en cámaras de 120, el tamaño del negativo; tipo, montura, si la sigues teniendo, fecha de adquisición y, si quieres, su número de serie
 - **Lentes:** montura, distancia focal, apertura máxima y, si quieres, su número de serie
 - **Inventario y costos (opcional):** si decides usarlos, guardamos el film que compras y aún no usas (film, formato, cantidad y caducidad impresa), el precio por unidad, la moneda y la fecha de cada compra; lo que pagaste por revelar y escanear cada rollo (importe, moneda, fecha y laboratorio); el precio y la fecha de compra de tus cámaras y lentes; y tu moneda predeterminada. Son datos que capturas tú, solo los ves tú y no los compartimos con nadie
@@ -69,7 +70,7 @@ Los datos que ingresas voluntariamente al catalogar tus rollos de fotografía:
 - **No recolectamos datos biométricos** (Face ID y Touch ID los maneja iOS directamente para autenticación; no los recibimos).
 - **No usamos Google Analytics, Mixpanel, Amplitude, PostHog ni ninguna herramienta de analytics de tracking** en la versión actual.
 - **No tenemos Facebook Pixel, Google Ads tag, ni pixels de marketing**.
-- **No recolectamos geolocalización GPS** del dispositivo ni pedimos permiso de ubicación. Los lugares de tus rollos son los que tú escribes o eliges; si eliges uno del mapa, sus coordenadas son las de ese lugar, no las de tu teléfono.
+- **Ubicación de tus fotogramas:** la app usa la ubicación de tu teléfono solo cuando tocas «Donde estoy» en un fotograma, y guarda ese punto, con su precisión y la hora, en ese fotograma. También puedes poner el punto en el mapa. No seguimos tu ubicación ni la leemos en segundo plano. La ubicación de un fotograma solo la ves tú, salvo la copia de 30 días de lo que borras, que solo ve un administrador. Los lugares de tus rollos siguen siendo los que tú escribes o eliges.
 - **No vendemos datos a anunciantes ni a brokers de información.**
 
 ---
@@ -101,7 +102,7 @@ Compartimos datos limitados con los siguientes **proveedores de servicio** (proc
 - **Vercel** — hosting del sitio web. Recibe requests HTTP de tu navegador
 - **Apple** — solo cuando usas Sign in with Apple. Apple recibe que abriste sesión en Analog Archive y nos devuelve un identificador anónimo. Nosotros no compartimos tu contenido con Apple
 - **Google** — solo cuando usas Sign in with Google. Aplican las mismas restricciones
-- **Apple Maps** — solo en la app de iOS, cuando buscas un lugar: lo que escribes en el buscador de lugares se envía a Apple desde tu teléfono para sugerirte lugares, y la app le pide a Apple el nombre de tus lugares en el idioma de la app. Apple no recibe tu cuenta ni tus rollos
+- **Apple Maps** — solo en la app de iOS, cuando buscas un lugar o ubicas un fotograma: lo que escribes en el buscador de lugares se envía a Apple desde tu teléfono para sugerirte lugares, y la app le pide a Apple el nombre de tus lugares en el idioma de la app. Cuando mueves el pin de un fotograma en el mapa o tocas «Donde estoy», la app envía ese punto a Apple desde tu teléfono para obtener su dirección. Apple no recibe tu cuenta ni tus rollos
 
 Todos estos proveedores tienen **Data Processing Agreements (DPAs)** con Standard Contractual Clauses (SCCs) aprobadas por la Comisión Europea para transferencias internacionales (ver sección 11).
 
@@ -215,7 +216,7 @@ Bajo la **California Consumer Privacy Act** y **California Privacy Rights Act**,
 - Opt-out de la venta o sharing de información — **no vendemos ni compartimos información para publicidad cross-context**
 
 **Global Privacy Control (GPC).** Si tu navegador envía la señal `Sec-GPC: 1`, la reconocemos y la respetamos automáticamente: no hace falta que hagas nada más. Como no vendemos ni compartimos datos para publicidad, el resultado práctico es el mismo para todo el mundo — pero la señal queda registrada y cualquier herramienta que integremos en el futuro la respetará desde el primer día.
-- Limitar el uso de sensitive personal information — **no colectamos sensitive PI**
+- Limitar el uso de sensitive personal information — **la única que podemos tener es la ubicación precisa de un fotograma, cuando tú la agregas**, y la usamos solo para mostrártela en tus rollos: no inferimos nada de ti con ella ni la compartimos
 - No discriminación por ejercer estos derechos
 - Designar un agente autorizado para ejercer estos derechos en tu nombre
 
@@ -224,7 +225,7 @@ Bajo la **California Consumer Privacy Act** y **California Privacy Rights Act**,
 - **Identifiers** (Section 1798.140(o)(1)(A)): email, nombre/alias, Apple ID, Google account ID, IP, FCM token, user UUID
 - **California Customer Records** (Section 1798.80): nombre (cuando lo proporcionas)
 - **Internet/network activity:** información de uso de la app (anonimizada vía Sentry)
-- **Geolocation:** NO (no recolectamos geolocation precisa)
+- **Geolocation:** solo la ubicación de los fotogramas en que tú la agregas (sección 2.3). No seguimos tu ubicación
 - **Sensory information:** NO
 - **Professional/employment info:** NO
 - **Education info:** NO
