@@ -1,0 +1,5 @@
+# Supabase CLI scratch for the local stacks. Only the image pin is kept:
+# postgres-version matches production's engine image.
+*/supabase/.branches/
+*/supabase/.temp/*
+!*/supabase/.temp/postgres-version

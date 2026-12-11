@@ -95,7 +95,7 @@ export function fileEntry(relative) {
 export function writeCheckpoint(date) {
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   const files = ['supabase/schema.sql', 'supabase/baseline/prerequisites.sql', 'supabase/baseline/auth-links.sql',
-    'supabase/baseline/operational-seed.sql', 'supabase/baseline/local-guard.sql']
+    'supabase/baseline/operational-seed.sql', 'supabase/baseline/local-engine.sql', 'supabase/baseline/local-guard.sql']
     .filter((file) => { try { readFileSync(path.join(root, file)); return true; } catch { return false; } });
   const checkpoint = { formatVersion: 1, recordedAt: date, productionRef: PRODUCTION_REF,
     sourceBaseCommit: head, files: files.map(fileEntry) };

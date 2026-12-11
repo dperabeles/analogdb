@@ -49,6 +49,7 @@ export async function reconstructLocal(container, operation) {
     // The network stub replaces a supabase_admin-owned pg_net function, so it
     // runs as that role, committed on its own; it is idempotent and refuses a
     // non-empty application, so a failed bootstrap can simply be repeated.
+    executeLocalSql(container, await source('baseline/local-engine.sql'), { user: 'supabase_admin' });
     executeLocalSql(container, "begin; set local analog.bootstrap_mode='empty-local';\n" +
       await source('baseline/local-guard.sql') + '\ncommit;', { user: 'supabase_admin' });
     const files = await Promise.all([

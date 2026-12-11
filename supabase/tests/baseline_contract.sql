@@ -23,6 +23,7 @@ begin
       'trash_purge 17 9 * * * select app_private.purge_old_trash()', 'the same three schedules as production';
   assert (select count(*) from cron.job)=3, 'no other scheduled job';
   assert to_regclass('analog_local.outbound_calls') is not null, 'outbound calls are recorded locally';
+  assert current_setting('supautils.hint_roles') = '', 'local engine works around the supautils hint_roles crash';
   assert (select count(*) from net.http_request_queue)=0, 'nothing queued for the network';
   assert (select count(*) from public.profiles)=0, 'no accounts copied';
   assert (select count(*) from auth.users)=0, 'no Auth users copied';

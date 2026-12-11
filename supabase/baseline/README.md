@@ -90,3 +90,23 @@ como recomienda ese reporte; no concede permisos ni cambia configuración para
 pasar. El comando independiente `denial` exige42501 y falla ante crash/desconexión.
 Ejecutarlo sólo después de comprobar que la imagen local contiene la corrección.
 No actualizar el motor productivo ni inferir su versión de esta imagen local.
+
+## Pruebas SQL en la base local
+
+`node tools/database/run-sql-tests.mjs supabase_db_analog_rebuild_main [archivo.sql ...]`
+corre cada prueba de `supabase/tests/` dentro de `BEGIN` / `ROLLBACK`, después
+del ayudante que usa. Necesita los catálogos cargados (`load-reference-rows.mjs`).
+`smoke_after_migration.sql` pasa solo si termina en `RESULTADO: OK`.
+
+Corrida completa del 11-dic-2026 (imagen local 17.6.1.104, la de producción):
+65 pasan y 2 fallan, las dos por diseño.
+
+- `film_catalog_process_merge.sql`: solo corre en el ensayo de su migración; usa
+  `pg_temp.catalog_merge`, que existe únicamente en esa sesión.
+- `push_flush.sql`: cuenta los envíos en `net.http_request_queue`, que aquí queda
+  vacía a propósito; la base local anota cada envío en `analog_local.outbound_calls`.
+
+`local-engine.sql` vacía `supautils.hint_roles` en el stack local: con esa lista
+puesta, la imagen local se cae (SIGSEGV) cuando se niega EXECUTE a anon o
+authenticated (el mismo bug de supautils descrito arriba). Vaciarla solo quita la
+pista del mensaje de error; los permisos y el SQLSTATE no cambian.
