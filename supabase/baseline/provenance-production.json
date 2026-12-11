@@ -1,0 +1,475 @@
+{
+  "formatVersion": 1,
+  "mode": "baseline-reconstruction",
+  "recordedAt": "2026-10-14",
+  "environment": "production",
+  "note": "Read-only observed history. Historical sources are absorbed by the verified metadata baseline, never replayed. Null aliases are NOT proof of content equivalence.",
+  "migrations": [
+    {
+      "name": "release_alignment",
+      "path": "supabase/migrations/20260424_release_alignment.sql",
+      "sourceSha256": "12c8678cc79be224df01454038593c481efb2ebbb79fe0a7d93f3dff8809e64a",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260424",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "auth_signup_profile_trigger",
+      "path": "supabase/migrations/20260425_auth_signup_profile_trigger.sql",
+      "sourceSha256": "286bea76b6a711350da3a60916e13f6fd26ee929880f6ae399456f99aeaa2348",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260425",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "beta_security_hardening",
+      "path": "supabase/migrations/20260425_beta_security_hardening.sql",
+      "sourceSha256": "cd4667f7416ec8c898126e043b82f5657f91cc755e8223801cb75eb23e9f3f26",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "pending_signup_notifications",
+      "path": "supabase/migrations/20260425_pending_signup_notifications.sql",
+      "sourceSha256": "3ba9a3628c1b1dd97ba06683de9e7bd4fa3b930939b0e87596ed5e931fc174b5",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "profile_approval_notifications",
+      "path": "supabase/migrations/20260425_profile_approval_notifications.sql",
+      "sourceSha256": "7d1f3a772c137fe6310daef8b650d41bcf1d3f48a1ec4c6e947a95836f304d04",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "reactivate_rejected_profiles",
+      "path": "supabase/migrations/20260429_reactivate_rejected_profiles.sql",
+      "sourceSha256": "f02182d0d8fbc4e68edae8780aa054d6ac18e5bb1eb77fd71f5f2cb061868e56",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260429",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "roll_exposure_settings",
+      "path": "supabase/migrations/20260501_roll_exposure_settings.sql",
+      "sourceSha256": "fe2c5810a9783c7ed26eb10da1f7aadd9f937038488821d4bfc320306646363b",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260501",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "add_camera_quick_mode_visibility",
+      "path": "supabase/migrations/20260504_add_camera_quick_mode_visibility.sql",
+      "sourceSha256": "bc8226dc0dd5c9a42f94917000c1395add6d79783d0dbce47f89106224eb9c22",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260504",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "extend_historical_film_stock_catalog",
+      "path": "supabase/migrations/20260504_extend_historical_film_stock_catalog.sql",
+      "sourceSha256": "bc6e5bf3bbf246f4053266e9eac4cf9ec135ccd97a6d202e2d6ea866bfdb5595",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "add_camera_lens_mounts",
+      "path": "supabase/migrations/20260505_add_camera_lens_mounts.sql",
+      "sourceSha256": "383ace3d8fd7791c7f36255c068da5ba33c50a47e09ed5f9042ab0706f3e41ae",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260505",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "mobile_support_and_auto_approve",
+      "path": "supabase/migrations/20260526_mobile_support_and_auto_approve.sql",
+      "sourceSha256": "63dce2c8d4d889a99bd2122ce481b170fb102e8dd87a8fe4d95d36b45063df5e",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260526",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "offline_client_uuid",
+      "path": "supabase/migrations/20260706230000_offline_client_uuid.sql",
+      "sourceSha256": "5e990382f827217c80afb3420c3426032bfd295d61a41d4944186eaded178500",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260706230000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "mobile_phase2_hardening",
+      "path": "supabase/migrations/20260706_mobile_phase2_hardening.sql",
+      "sourceSha256": "12e6edf664764dc8a267088e6c1be9befe6f4a44b9692e4607fdc6e4b5fba73c",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260706",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "labs_sucursales",
+      "path": "supabase/migrations/20260711100000_labs_sucursales.sql",
+      "sourceSha256": "97ce0c4c23cd367456c72f27f1b89ea804cfc51152466c33e5c1e358e6bce7d5",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260711100000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "lab_usage_stats",
+      "path": "supabase/migrations/20260711110000_lab_usage_stats.sql",
+      "sourceSha256": "058a1c40c84eb5ece81ee715a7cd609e78902170f1569873cbd90c198e266189",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260711110000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "lab_usage_stats_admin_only",
+      "path": "supabase/migrations/20260712100000_lab_usage_stats_admin_only.sql",
+      "sourceSha256": "7f1c116f3f0fd99e2fbac5e9718686221b14e375cc7d083573c0861c60bdb396",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260712100000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "delete_my_account",
+      "path": "supabase/migrations/20260712120000_delete_my_account.sql",
+      "sourceSha256": "1e5363c8ca0ae8f6c3aaad79611c0f4de9bc074fe9e98c15e90f446a19705fdd",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260712120000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "notify_every_signup",
+      "path": "supabase/migrations/20260807100000_notify_every_signup.sql",
+      "sourceSha256": "75691f4121a86f0041b069d9c879f688c38269e35bda29fa613a20a4da2533f2",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260807100000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "admin_actions_hardening",
+      "path": "supabase/migrations/20260809000000_admin_actions_hardening.sql",
+      "sourceSha256": "ec47942cadd8c2d9e4dc1b658da6c9c5fa9fd257838725875195bdb06bc6c222",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260809000000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "normalize_gear_makers",
+      "path": "supabase/migrations/20260811100000_normalize_gear_makers.sql",
+      "sourceSha256": "8672dc608acdcea999a454ad33df2f0a9c1509336ece3445aed7e093096e0892",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260811100000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "gear_dedupe_cleanup",
+      "path": "supabase/migrations/20260811110000_gear_dedupe_cleanup.sql",
+      "sourceSha256": "55995bf320b046d78bdd273dfe7fc7a587b5123376aa9b3f3174384113510302",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260811110000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "gear_match_key",
+      "path": "supabase/migrations/20260811120000_gear_match_key.sql",
+      "sourceSha256": "1bd6b3b0a1c6d9210c2ad9670845af8a955e106b7b9802953b20be256b35cae0",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260811120000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "admin_cooling_off",
+      "path": "supabase/migrations/20260811130000_admin_cooling_off.sql",
+      "sourceSha256": "c2b092aae5aae76f369ba7fa367e3172607685b6cce3dc1927c7842ed7ba9647",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260811130000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "admin_behavior_stats",
+      "path": "supabase/migrations/20260812100000_admin_behavior_stats.sql",
+      "sourceSha256": "aa1ff850bf86862ab03195629bdbe8da21f724aa9c8975a27f54e42f4a09108e",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260812100000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "lab_directory_fields",
+      "path": "supabase/migrations/20260813100000_lab_directory_fields.sql",
+      "sourceSha256": "f3deb4241837f25f07b7723f688f32dd73b9732e7c5792b6f02ac9efd7575c11",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "lab_processes",
+      "path": "supabase/migrations/20260813110000_lab_processes.sql",
+      "sourceSha256": "e5de75441e3b748ef6c183e3361ca3558c836c66bd73e6df96996d7ed6d7aa2f",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "rolls_flat_lab_ids",
+      "path": "supabase/migrations/20260909120000_rolls_flat_lab_ids.sql",
+      "sourceSha256": "afb55b2329ec46d04847ac50f2cecd4fcb824da1f0c999352e1cf6dbf1e1a57e",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "labs_instagram_handle",
+      "path": "supabase/migrations/20260909140000_labs_instagram_handle.sql",
+      "sourceSha256": "21ef6d48ed24c93c30d7fb544e6db45cad65d6b751ec459f85db2e14fbf8c809",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "labs_moderation",
+      "path": "supabase/migrations/20260910100000_labs_moderation.sql",
+      "sourceSha256": "36622af88811b54b096ccbf0c7ac58a0e9401e16c94649456dcfb5f575621287",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_inbox",
+      "path": "supabase/migrations/20260910120000_admin_inbox.sql",
+      "sourceSha256": "4faf6ee8d6d3fa443dfc56a1d8b4b97429a44217e26ed3296ffcd8471c59bfb4",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_inbox_drop_users",
+      "path": "supabase/migrations/20260911100000_admin_inbox_drop_users.sql",
+      "sourceSha256": "36cfd3ab84fad8dc39d8a7c30a2f64c132155fe678e106616b2935e52e9e1a70",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "touch_mobile_seen",
+      "path": "supabase/migrations/20260911140000_touch_mobile_seen.sql",
+      "sourceSha256": "e90a04310c591159eb420217352210ca7b15c7dcf406192246a624d7b625197a",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "user_timezone",
+      "path": "supabase/migrations/20260914140000_user_timezone.sql",
+      "sourceSha256": "f9e85aa95677d94ff896ca94549363099f2c4b8ab96ba4724854309cab7f81b6",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_stats_opens",
+      "path": "supabase/migrations/20260916100000_admin_stats_opens.sql",
+      "sourceSha256": "9b9c3c9d863626cfc0f0f6fdb1cec00b6d8c2d7c6736dd7b44e590505307b79d",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_global_stats_tops",
+      "path": "supabase/migrations/20260916120000_admin_global_stats_tops.sql",
+      "sourceSha256": "0afab3cd6a2c42c977056da504a75fdcd6cde5d3f74271d53cddee8df8f728a1",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_global_stats_rankings",
+      "path": "supabase/migrations/20260916140000_admin_global_stats_rankings.sql",
+      "sourceSha256": "a5970933ea75346811722b47a3dfa5c33b10606fac78edb1106cdd15bdcecccd",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_behavior_stats_gear",
+      "path": "supabase/migrations/20260916140100_admin_behavior_stats_gear.sql",
+      "sourceSha256": "2041bb7124eeae2413d4ef52693425b82f6d96b0ebb370f4a64d222da152fa6f",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "lab_merges",
+      "path": "supabase/migrations/20260916190000_lab_merges.sql",
+      "sourceSha256": "1b6dcd82e9d99918174e9d6fbf2039dc8944892b1765abe6cc30aaf1c6199a51",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "salvaguardas_borrado",
+      "path": "supabase/migrations/20260918040000_salvaguardas_borrado.sql",
+      "sourceSha256": "805b56c85f109b4f2dbbfafbfebddbd1892f9de83e8471a5ec6430f6a4c0e797",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "estado_equipo_comentario",
+      "path": "supabase/migrations/20260918050000_estado_equipo_comentario.sql",
+      "sourceSha256": "fca232f9d3e0c64249fd67362a1ee84f16d793c3028456d268c7e248c86f7362",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "freno_cascada_exposiciones",
+      "path": "supabase/migrations/20260918160000_freno_cascada_exposiciones.sql",
+      "sourceSha256": "1e53038720045ec33479aa0c5cb7e2d098003b1f4a4f990394563aad386f2306",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "admin_inbox_es_admin",
+      "path": "supabase/migrations/20260919050000_admin_inbox_es_admin.sql",
+      "sourceSha256": "3ba9ad07a93318b1e05c31e7c813cda706e9b3c55b95a3e956ccda6acd8c8793",
+      "kind": "historical",
+      "remote": []
+    },
+    {
+      "name": "frame_lens",
+      "path": "supabase/migrations/20260926190000_frame_lens.sql",
+      "sourceSha256": "6ac57086f5c5554f7eb1bc3dab615005c28341575bedbe1650a90f749ac08280",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260926190000",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "private_profile_and_annual_goals",
+      "path": "supabase/migrations/20260929210718_private_profile_and_annual_goals.sql",
+      "sourceSha256": "725782390956c6dd254f9ff08a80d2adc08d71f6cc422a4f6c5e62f34dc606c5",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260929210718",
+          "statementMd5": "60d5ea478d240a60784b5ae85d9fe8c7"
+        }
+      ]
+    },
+    {
+      "name": "private_profile_least_privilege",
+      "path": "supabase/migrations/20260930024935_private_profile_least_privilege.sql",
+      "sourceSha256": "c5a51ec426ed0e7a59aae999a8ad80bf3f7e9cdbe56e584aaa7fd8e22c7b589e",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20260930024935",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "film_expiration_year",
+      "path": "supabase/migrations/20261007213940_film_expiration_year.sql",
+      "sourceSha256": "2f52d18240e77d15689fec1a2bd66837208d0569ccbb87241b271d3b12d25a23",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20261008225725",
+          "statementMd5": null
+        }
+      ]
+    },
+    {
+      "name": "profile_username_identity",
+      "path": "supabase/migrations/20261010221034_profile_username_identity.sql",
+      "sourceSha256": "58b9ff9e4287688d05812c2b81b64c8a7ea5716ea88ef9aa205e01b5ba54454a",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20261014052817",
+          "statementMd5": "2fd7665b595a67b9cefebae50c4c9f96"
+        }
+      ]
+    },
+    {
+      "name": "film_expiration_partial_date",
+      "path": "supabase/migrations/20261012183809_film_expiration_partial_date.sql",
+      "sourceSha256": "ec69c6e8aa2c59714a4fd9c2fcf987f201482cfba5051b8aa6dd8821d74bb009",
+      "kind": "historical",
+      "remote": [
+        {
+          "version": "20261012184140",
+          "statementMd5": "1ffdef5f8c8c21d0a99edb69a5db4bad"
+        }
+      ]
+    }
+  ]
+}
