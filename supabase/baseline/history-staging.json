@@ -1,0 +1,117 @@
+[
+  {
+    "version": "20261001022209",
+    "name": "staging_base_schema_20260930",
+    "statementMd5": "d783680026ae7a25fce4487f4d86fa14"
+  },
+  {
+    "version": "20261001022646",
+    "name": "20260929210718_private_profile_and_annual_goals",
+    "statementMd5": "60d5ea478d240a60784b5ae85d9fe8c7"
+  },
+  {
+    "version": "20261001022649",
+    "name": "20260930024935_private_profile_least_privilege",
+    "statementMd5": "df399c916cead77683b6b10b10d1eff0"
+  },
+  {
+    "version": "20261001023715",
+    "name": "staging_alignment_20261001",
+    "statementMd5": "47fdf5f7225a5bd1317f6c722950c683"
+  },
+  {
+    "version": "20261001023803",
+    "name": "20260706_mobile_phase2_hardening",
+    "statementMd5": "9535845074fef61f6577d62d657b85bb"
+  },
+  {
+    "version": "20261001023806",
+    "name": "20260706230000_offline_client_uuid",
+    "statementMd5": "0eeffd47b683c953df4beece8a86245d"
+  },
+  {
+    "version": "20261001023809",
+    "name": "20260712100000_lab_usage_stats_admin_only",
+    "statementMd5": "9babea64cf0bf073cf2ad2851d51e8f9"
+  },
+  {
+    "version": "20261001023946",
+    "name": "20260910100000_labs_moderation_staging_no_data",
+    "statementMd5": "fb8d117c63be651955c09942d22fe105"
+  },
+  {
+    "version": "20261001024016",
+    "name": "20260910120000_admin_inbox",
+    "statementMd5": "ae5c9d15acf244b3919cdc234fd89776"
+  },
+  {
+    "version": "20261001024021",
+    "name": "20260919050000_admin_inbox_es_admin",
+    "statementMd5": "11acb378f182e243c99448c68e4ad31d"
+  },
+  {
+    "version": "20261001024026",
+    "name": "20260914140000_user_timezone",
+    "statementMd5": "7a29ed105dd9d69207b545c1ade295ba"
+  },
+  {
+    "version": "20261001024034",
+    "name": "20260916140000_admin_global_stats_rankings",
+    "statementMd5": "5f648db0aa3e92fa5fb9e84002e03061"
+  },
+  {
+    "version": "20261001024037",
+    "name": "20260916190000_lab_merges",
+    "statementMd5": "9e985700616c9c8591d5cbf9d1cfc9ef"
+  },
+  {
+    "version": "20261001024109",
+    "name": "20260712120000_delete_my_account",
+    "statementMd5": "e6f1d6de08d4c7ae98913594b3b8ab35"
+  },
+  {
+    "version": "20261001024116",
+    "name": "20260918040000_salvaguardas_borrado",
+    "statementMd5": "41a4d66bca980640b1b7171d6ad47795"
+  },
+  {
+    "version": "20261001024122",
+    "name": "20260918160000_freno_cascada_exposiciones",
+    "statementMd5": "843d11fdf38d33f61b175301734fa5ca"
+  },
+  {
+    "version": "20261001024324",
+    "name": "20260916140100_admin_behavior_stats_gear",
+    "statementMd5": "691f390c7b04254734149b42889fe87a"
+  },
+  {
+    "version": "20261001024604",
+    "name": "staging_parity_20261001",
+    "statementMd5": "9cafb974c2adf1c027f0f387db6e2f68"
+  },
+  {
+    "version": "20261001032251",
+    "name": "staging_acl_alignment_20261001",
+    "statementMd5": "3cfaa2396f300e4c9725a902345be547"
+  },
+  {
+    "version": "20261007214149",
+    "name": "film_expiration_year",
+    "statementMd5": "999bad87bb2a184b0399d439ce81869b"
+  },
+  {
+    "version": "20261011005140",
+    "name": "profile_username_identity",
+    "statementMd5": "2fd7665b595a67b9cefebae50c4c9f96"
+  },
+  {
+    "version": "20261012051705",
+    "name": "film_expiration_partial_date",
+    "statementMd5": "9a326fd6368ac3a56f633793ce9d144d"
+  },
+  {
+    "version": "20261012131922",
+    "name": "film_expiration_legacy_condition_year",
+    "statementMd5": "4b9ee1f7538eaec72135ffcaf4055b76"
+  }
+]

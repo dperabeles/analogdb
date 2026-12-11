@@ -1,0 +1,132 @@
+[
+  {
+    "version": "20260424",
+    "name": "release_alignment",
+    "statementMd5": "323221538123f1b6cea92b56b314bdf9"
+  },
+  {
+    "version": "20260425",
+    "name": "auth_signup_profile_trigger",
+    "statementMd5": "0a4660286470a2150d51d97bfda8caec"
+  },
+  {
+    "version": "20260429",
+    "name": "reactivate_rejected_profiles",
+    "statementMd5": "7d484febb5050b77d24679e5efe637eb"
+  },
+  {
+    "version": "20260501",
+    "name": "roll_exposure_settings",
+    "statementMd5": "951e8ec05e1a13b35d8d848da61178fd"
+  },
+  {
+    "version": "20260504",
+    "name": "add_camera_quick_mode_visibility",
+    "statementMd5": "b4f4e70a7f062c0173af446791ee81d2"
+  },
+  {
+    "version": "20260505",
+    "name": "add_camera_lens_mounts",
+    "statementMd5": "510bc861eeab2089cb227d5bbeb0f15e"
+  },
+  {
+    "version": "20260526",
+    "name": "mobile_support_and_auto_approve",
+    "statementMd5": "292113abeca19f7e363a4f3f3c1c0bd8"
+  },
+  {
+    "version": "20260706",
+    "name": "mobile_phase2_hardening",
+    "statementMd5": "4c373c7578d317c61d59afac4bb7b8e0"
+  },
+  {
+    "version": "20260706230000",
+    "name": "offline_client_uuid",
+    "statementMd5": "9c6b9a053fdc3f9fe73bf648216c42b9"
+  },
+  {
+    "version": "20260711100000",
+    "name": "labs_sucursales",
+    "statementMd5": "fe2616a747bcee61f7102a6689e1c2f8"
+  },
+  {
+    "version": "20260711110000",
+    "name": "lab_usage_stats",
+    "statementMd5": "781078ea90c2dff85739ef8032a4e176"
+  },
+  {
+    "version": "20260712100000",
+    "name": "lab_usage_stats_admin_only",
+    "statementMd5": "fe2f4bd3ebfe54b9d6bdc299615d752b"
+  },
+  {
+    "version": "20260712120000",
+    "name": "delete_my_account",
+    "statementMd5": "433ec65f1a1380fc52d2d9ddc50b8e39"
+  },
+  {
+    "version": "20260807100000",
+    "name": "notify_every_signup",
+    "statementMd5": null
+  },
+  {
+    "version": "20260809000000",
+    "name": "admin_actions_hardening",
+    "statementMd5": null
+  },
+  {
+    "version": "20260811100000",
+    "name": "normalize_gear_makers",
+    "statementMd5": null
+  },
+  {
+    "version": "20260811110000",
+    "name": "gear_dedupe_cleanup",
+    "statementMd5": null
+  },
+  {
+    "version": "20260811120000",
+    "name": "gear_match_key",
+    "statementMd5": null
+  },
+  {
+    "version": "20260811130000",
+    "name": "admin_cooling_off",
+    "statementMd5": null
+  },
+  {
+    "version": "20260812100000",
+    "name": "admin_behavior_stats",
+    "statementMd5": null
+  },
+  {
+    "version": "20260926190000",
+    "name": "frame_lens",
+    "statementMd5": "a68f7b22379b57674596ad9d630acf65"
+  },
+  {
+    "version": "20260929210718",
+    "name": "private_profile_and_annual_goals",
+    "statementMd5": "60d5ea478d240a60784b5ae85d9fe8c7"
+  },
+  {
+    "version": "20260930024935",
+    "name": "private_profile_least_privilege",
+    "statementMd5": "07d79b26b7bbd2fbc2a1493aa2710afb"
+  },
+  {
+    "version": "20261008225725",
+    "name": "film_expiration_year",
+    "statementMd5": "b39a4f919e196ffffd0f8aeac0af40a5"
+  },
+  {
+    "version": "20261012184140",
+    "name": "film_expiration_partial_date",
+    "statementMd5": "1ffdef5f8c8c21d0a99edb69a5db4bad"
+  },
+  {
+    "version": "20261014052817",
+    "name": "profile_username_identity",
+    "statementMd5": "2fd7665b595a67b9cefebae50c4c9f96"
+  }
+]
