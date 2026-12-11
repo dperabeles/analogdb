@@ -42,8 +42,7 @@ with settings as materialized (
   from pg_catalog.pg_trigger t join pg_catalog.pg_class c on c.oid=t.tgrelid
   join pg_catalog.pg_namespace n on n.oid=c.relnamespace
   where not t.tgisinternal and (n.nspname in ('public','app_private') or
-    (n.nspname='auth' and c.relname='users' and t.tgname in
-      ('on_auth_user_created_create_profile','release_username_before_auth_delete','zz_auth_user_claim_username')))
+    (n.nspname='auth' and c.relname='users'))
   union all
   select 'table_flags',n.nspname||'.'||c.relname,
     jsonb_build_array(c.relrowsecurity,c.relforcerowsecurity,c.reloptions,
@@ -66,6 +65,47 @@ with settings as materialized (
   where n.nspname in ('public','app_private') and p.prokind='f'
     and not exists(select 1 from pg_catalog.pg_depend d where d.classid='pg_proc'::regclass
       and d.objid=p.oid and d.deptype='e')
+  union all
+  select 'indexes',n.nspname||'.'||i.relname,pg_catalog.pg_get_indexdef(i.oid)
+  from pg_catalog.pg_index x join pg_catalog.pg_class i on i.oid=x.indexrelid
+  join pg_catalog.pg_namespace n on n.oid=i.relnamespace
+  where n.nspname in ('public','app_private')
+  union all
+  select 'views',n.nspname||'.'||c.relname,
+    jsonb_build_array(c.relkind,c.reloptions,pg_catalog.pg_get_viewdef(c.oid,true))::text
+  from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+  where n.nspname in ('public','app_private') and c.relkind in ('v','m')
+  union all
+  select 'types',n.nspname||'.'||t.typname,
+    jsonb_build_array(t.typtype,pg_catalog.pg_get_userbyid(t.typowner),
+      case when t.typtype='d' then pg_catalog.format_type(t.typbasetype,t.typtypmod) end,
+      t.typnotnull,t.typdefault,
+      (select jsonb_agg(e.enumlabel order by e.enumsortorder) from pg_catalog.pg_enum e where e.enumtypid=t.oid),
+      (select jsonb_agg(pg_catalog.pg_get_constraintdef(k.oid,true) order by k.conname)
+         from pg_catalog.pg_constraint k where k.contypid=t.oid),
+      (select jsonb_agg(jsonb_build_array(a.attname,pg_catalog.format_type(a.atttypid,a.atttypmod)) order by a.attnum)
+         from pg_catalog.pg_attribute a where t.typtype='c' and a.attrelid=t.typrelid and a.attnum>0 and not a.attisdropped))::text
+  from pg_catalog.pg_type t join pg_catalog.pg_namespace n on n.oid=t.typnamespace
+  where n.nspname in ('public','app_private') and t.typtype in ('e','d','c','r')
+    and (t.typtype<>'c' or (select c.relkind from pg_catalog.pg_class c where c.oid=t.typrelid)='c')
+  union all
+  select 'sequences',n.nspname||'.'||c.relname,
+    jsonb_build_array(pg_catalog.format_type(s.seqtypid,null),s.seqstart,s.seqincrement,s.seqmin,s.seqmax,
+      s.seqcycle,s.seqcache,pg_catalog.pg_get_userbyid(c.relowner),
+      (select tn.nspname||'.'||tc.relname||'.'||ta.attname from pg_catalog.pg_depend d
+         join pg_catalog.pg_class tc on tc.oid=d.refobjid
+         join pg_catalog.pg_namespace tn on tn.oid=tc.relnamespace
+         join pg_catalog.pg_attribute ta on ta.attrelid=d.refobjid and ta.attnum=d.refobjsubid
+       where d.classid='pg_class'::regclass and d.objid=c.oid and d.deptype in ('a','i') limit 1))::text
+  from pg_catalog.pg_sequence s join pg_catalog.pg_class c on c.oid=s.seqrelid
+  join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+  where n.nspname in ('public','app_private')
+  union all
+  select 'extensions',e.extname,jsonb_build_array(e.extversion,e.extnamespace::regnamespace::text)::text
+  from pg_catalog.pg_extension e
+  union all
+  select 'cron_jobs',j.jobname,jsonb_build_array(j.schedule,j.command,j.active)::text
+  from cron.job j
   ) metadata where settings.path=''
 )
 select section,count(*) as objects,md5(string_agg(key||'='||value,E'\n' order by key,value)) as fingerprint

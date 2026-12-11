@@ -27,14 +27,14 @@ export function inspectTarget(container) {
 
 const SQL_USERS = new Set(['postgres', 'supabase_admin']);
 
-export function executeLocalSql(container, sql, { user = 'postgres' } = {}) {
+export function executeLocalSql(container, sql, { user = 'postgres', tuplesOnly = false } = {}) {
   if (!SQL_USERS.has(user)) throw new Error(`Refusing SQL user ${user}`);
   inspectTarget(container);
   // Inside the local container, loopback TCP is trusted by the stack's own
   // pg_hba; supabase_admin's socket login needs a password we never handle.
   const host = user === 'supabase_admin' ? ['-h', '127.0.0.1'] : [];
   return execFileSync('docker', ['exec', '-i', container, 'psql', '-X', ...host, '-U', user,
-    '-d', 'postgres', '--set', 'ON_ERROR_STOP=1', '--no-psqlrc', '--quiet'],
+    '-d', 'postgres', '--set', 'ON_ERROR_STOP=1', '--no-psqlrc', '--quiet', ...(tuplesOnly ? ['-At'] : [])],
   { input: sql, encoding: 'utf8', timeout: 60000, maxBuffer: 2_000_000,
     stdio: ['pipe', 'pipe', 'pipe'] });
 }

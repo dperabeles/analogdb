@@ -11,6 +11,18 @@ begin
   end if;
 end $$;
 
+-- Match production's extensions: the local image ships pg_graphql (production
+-- does not have it) and installs pg_net in schema extensions (production: public).
+drop extension if exists pg_graphql cascade;
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_net'
+             and extnamespace <> 'public'::regnamespace) then
+    drop extension pg_net cascade;
+  end if;
+end $$;
+create extension if not exists pg_net with schema public;
+
 create schema if not exists analog_local;
 revoke all on schema analog_local from public, anon, authenticated;
 
