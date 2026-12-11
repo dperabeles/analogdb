@@ -30,7 +30,10 @@ const SQL_USERS = new Set(['postgres', 'supabase_admin']);
 export function executeLocalSql(container, sql, { user = 'postgres' } = {}) {
   if (!SQL_USERS.has(user)) throw new Error(`Refusing SQL user ${user}`);
   inspectTarget(container);
-  return execFileSync('docker', ['exec', '-i', container, 'psql', '-X', '-U', user,
+  // Inside the local container, loopback TCP is trusted by the stack's own
+  // pg_hba; supabase_admin's socket login needs a password we never handle.
+  const host = user === 'supabase_admin' ? ['-h', '127.0.0.1'] : [];
+  return execFileSync('docker', ['exec', '-i', container, 'psql', '-X', ...host, '-U', user,
     '-d', 'postgres', '--set', 'ON_ERROR_STOP=1', '--no-psqlrc', '--quiet'],
   { input: sql, encoding: 'utf8', timeout: 60000, maxBuffer: 2_000_000,
     stdio: ['pipe', 'pipe', 'pipe'] });
@@ -43,10 +46,17 @@ export async function reconstructLocal(container, operation) {
   inspectTarget(container);
   const source = (name) => readFile(path.join(root, 'supabase', name), 'utf8');
   if (operation === 'bootstrap') {
+    // The network stub replaces a supabase_admin-owned pg_net function, so it
+    // runs as that role, committed on its own; it is idempotent and refuses a
+    // non-empty application, so a failed bootstrap can simply be repeated.
+    executeLocalSql(container, "begin; set local analog.bootstrap_mode='empty-local';\n" +
+      await source('baseline/local-guard.sql') + '\ncommit;', { user: 'supabase_admin' });
     const files = await Promise.all([
       source('baseline/prerequisites.sql'), source('schema.sql'),
       source('baseline/auth-links.sql'), source('baseline/operational-seed.sql'),
-      source('tests/baseline_contract.sql'),
+      // The dump turns row security off and clears search_path for the whole
+      // session; the contract must see the base as a normal connection does.
+      'reset row_security;\nreset search_path;', source('tests/baseline_contract.sql'),
     ]);
     executeLocalSql(container, "begin; set local analog.bootstrap_mode='empty-local';\n" +
       files.join('\n') + '\ncommit;');
