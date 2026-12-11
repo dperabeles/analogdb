@@ -1,37 +1,81 @@
-# Baseline de aplicación — 14 de octubre de 2026
+# Base reconstruible
 
-Este directorio complementa `../schema.sql`, snapshot de metadatos de producción
-después de Perfil/username. No contiene usuarios, contraseñas, configuración SMTP,
-secretos de notificaciones, beneficiarios de reservas ni archivos de Storage.
-La base canónica vive en este repositorio web; el cliente Flutter no mantiene
-otro esquema.
+`../schema.sql` es la captura de la estructura de producción (`public` y
+`app_private`), sin filas. Se vuelve a capturar en cada migración, en el mismo
+PR. No contiene usuarios, contraseñas, configuración SMTP, secretos de
+notificaciones, beneficiarios de reservas ni archivos de Storage. La base
+canónica vive en este repositorio; el cliente Flutter no mantiene otro esquema.
+
+## Captura
+
+```sh
+node tools/database/capture-schema.mjs --linked-dir <carpeta enlazada a producción>
+```
+
+Exige que la carpeta esté enlazada a producción, solo lee (`supabase db dump`),
+rechaza la captura si encuentra filas, correos, UUID, tokens o llaves
+(`scanPublicCapture`) y actualiza `checkpoint.json` con el tamaño y el sha256 de
+cada archivo de esta carpeta. `--checkpoint-only` solo recalcula el checkpoint.
 
 ## Reconstrucción local, no despliegue
 
-Requiere una fundación Supabase administrada compatible (Auth y roles existentes,
-Postgres17 probado). El runner acepta exclusivamente contenedores locales
-dedicados `supabase_db_analog_profile_audit_*` o `..._restore_*`, en ejecución y
-con la etiqueta del mismo proyecto. No acepta URL, `--linked`, reset ni DROP.
+Requiere Docker y la CLI de Supabase. Los stacks viven en
+`tools/database/stacks/rebuild` y `tools/database/stacks/restore`, con la misma
+imagen de Postgres que producción (`supabase/.temp/postgres-version`). Los
+scripts aceptan solo los contenedores `supabase_db_analog_rebuild_*` y
+`supabase_db_analog_restore_*`, en ejecución. No aceptan URL, `--linked`, reset
+ni DROP.
 
 ```sh
-node tools/database/rebuild-local.mjs bootstrap supabase_db_analog_profile_audit_SUFIJO
-node tools/database/rebuild-local.mjs contracts supabase_db_analog_profile_audit_SUFIJO
-node tools/database/rebuild-local.mjs verify supabase_db_analog_profile_audit_SUFIJO
+node tools/database/rebuild-local.mjs bootstrap supabase_db_analog_rebuild_main
+node tools/database/rebuild-local.mjs contracts supabase_db_analog_rebuild_main
+node tools/database/rebuild-local.mjs verify supabase_db_analog_rebuild_main
 ```
 
-`bootstrap` exige aplicación vacía y ejecuta en una transacción:
+`bootstrap` exige una base vacía y corre, en orden:
 
-1. `prerequisites.sql`: valida Auth, prepara el rol NOLOGIN y extensiones, limpia
-   defaults ACL del constructor antes de crear objetos.
-2. `schema.sql`: objetos, propietarios, RLS, funciones y ACL capturados.
-3. `auth-links.sql`: tres triggers en `auth.users`, fuera del dump public/private.
-4. `operational-seed.sql`: política de altas desactivada, tres nombres neutrales
-   sin UUID beneficiario, un job horario de limpieza.
-5. Aserciones; commit y comprobación desde otra conexión.
+1. `local-engine.sql` (fuera de transacción): rodea el bug de supautils del
+   motor local (ver abajo).
+2. `local-guard.sql` (su propia transacción): quita `pg_graphql`, deja `pg_net`
+   donde lo tiene producción y cambia `net.http_post` por una versión local que
+   anota cada envío en `analog_local.outbound_calls` sin salir a la red.
+3. En una sola transacción: `prerequisites.sql` (Auth, rol NOLOGIN, extensiones,
+   defaults ACL del constructor), `schema.sql`, `auth-links.sql` (los cuatro
+   triggers de producción en `auth.users`), `operational-seed.sql` (política de
+   altas desactivada, tres nombres neutrales sin UUID, las banderas `costs` y
+   `film_inventory` como en producción y los tres jobs de cron con sus horarios)
+   y `baseline_contract.sql`.
+4. Commit y el mismo contrato desde otra conexión.
 
-Repetir bootstrap sobre una aplicación existente debe fallar. `contracts`
-ejecuta la matriz de identidad con fixtures dentro de BEGIN/ROLLBACK y vuelve a
-comprobar vacío desde otra conexión. No se debe aplicar el snapshot a producción.
+El contrato prueba, dentro de un rollback, que ni una llamada directa a
+`net.http_post` ni los triggers que avisan por HTTP llegan a la cola de `pg_net`.
+Repetir bootstrap sobre una base existente falla. No se debe aplicar nada de esto
+a producción.
+
+## Comparación con producción
+
+```sh
+node tools/database/compare-fingerprint.mjs supabase_db_analog_rebuild_main --linked-dir <carpeta enlazada a producción>
+```
+
+Corre `catalog_fingerprint.sql` en los dos lados (columnas, constraints,
+funciones y ACL, tablas y ACL, políticas, triggers, índices, vistas, tipos,
+secuencias, extensiones y jobs de cron) e imprime `EQUAL`, `DIFFERENT` o `ERROR`.
+Una sección vacía o ausente es un error, nunca un empate. Las diferencias de
+plataforma aceptadas van en `platform-differences.json`, con su motivo; hoy no
+hay ninguna.
+
+## Catálogos, solo en la Mac
+
+```sh
+node tools/database/load-reference-rows.mjs supabase_db_analog_rebuild_main --linked-dir <carpeta enlazada a producción>
+```
+
+Copia de producción a la base local las monedas y las monturas, fabricantes,
+cámaras y films aprobados, con `created_by` y demás referencias a personas en
+nulo. Se niega si alguna de esas tablas ya tiene filas. Estas filas nunca se
+escriben en el repo ni en archivos: pasan por la entrada estándar y viven solo en
+el contenedor local.
 
 ## Historia y procedencia
 
@@ -65,19 +109,20 @@ uno existente. Un checksum correcto no prueba recuperación.
 
 `restore-probe.mjs` ensaya captura y restore **sintéticos**, con una cuenta sin
 contraseña ni correo entregable y un rollo/frame/equipo/preferencias/meta. Sólo
-restaura a otro contenedor dedicado `..._restore_*`, vacío, con inventario exacto
-y hashes comprobados antes de Docker/SQL. No es un restaurador de respaldos
+restaura a otro contenedor dedicado `supabase_db_analog_restore_*`, vacío, con
+inventario exacto y hashes comprobados antes de Docker/SQL; el destino recibe
+antes `local-engine.sql` y `local-guard.sql`, como la base reconstruida. El origen
+debe estar recién reconstruido y sin catálogos. No es un restaurador de respaldos
 productivos ni acepta sus dumps. Mantiene los datos locales para inspección.
 
 Una recuperación real aún requiere respaldo actual completo, roles adicionales,
 inventario de Storage/objetos, configuración Auth/SMTP/hook/redirects y secretos
 gestionados por separado, destino compatible y ensayo privado autorizado. Las
-funciones de notificación del snapshot conservan endpoints históricos de
-producción: no configurar su secreto en otro entorno sin revisar esos destinos.
+funciones de notificación de la captura apuntan a endpoints de producción
+(en local, `local-guard.sql` los detiene): no configurar su secreto en otro entorno sin revisar esos destinos.
 
-`catalog_fingerprint.sql` compara ocho grupos de metadatos (columnas, constraints,
-funciones/ACL, tablas/ACL, políticas y triggers). Coincidir no prueba datos ni toda
-configuración externa; no sustituye las aserciones funcionales ni un restore.
+Que la huella coincida no prueba datos ni toda la configuración externa; no
+sustituye las aserciones funcionales ni un restore.
 
 ### Límite conocido del motor local
 

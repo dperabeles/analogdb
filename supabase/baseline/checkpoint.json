@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-11",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "b9731fa4512a1256c2abc2d2a2223e6e4d9f706e",
+  "sourceBaseCommit": "8c84684b6667e1406ceec1b4a36c6a5d237c5934",
   "files": [
     {
       "path": "supabase/schema.sql",

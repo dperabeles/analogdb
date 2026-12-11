@@ -77,8 +77,29 @@ The current product is still centered on a single-file frontend, [`analog-db-das
 1. Ensaya la migración con rollback en staging y en producción, como siempre.
 2. Ya aplicada, corre `supabase/tests/smoke_after_migration.sql`, primero en staging y luego en producción. Como usuario normal crea, edita y borra un rollo por escritura directa, lee `rolls_flat` por su `#` y comprueba que otra cuenta no lo ve. Termina en RAISE: el resultado esperado es `RESULTADO: OK` y no deja nada escrito.
 3. Prueba la web y la app contra staging antes de tocar producción (ver abajo).
+4. Vuelve a capturar el esquema (`node tools/database/capture-schema.mjs --linked-dir <carpeta enlazada a producción>`), levanta la base local desde cero y compara la huella con producción (`compare-fingerprint.mjs`). La captura nueva va en el mismo PR que la migración. Si la huella no da `EQUAL`, el PR no se mergea.
 
 Así se detecta lo que rompió producción el 11-nov-2026: los ensayos solo usaban RPC `security definer`, y crear un rollo por insert directo fallaba (ANA-191).
+
+### Base reconstruible
+
+Levanta en la Mac una base vacía igual a producción, solo con lo que hay en este repo, para ensayar migraciones, restauraciones y `supabase/tests` sin tocar staging. Necesita Docker y la CLI de Supabase. La base local no puede llamar hacia afuera: cada envío de `pg_net` queda anotado en `analog_local.outbound_calls`. Detalles en [`supabase/baseline/README.md`](./supabase/baseline/README.md).
+
+```sh
+supabase start --workdir tools/database/stacks/rebuild
+node tools/database/rebuild-local.mjs bootstrap supabase_db_analog_rebuild_main
+node tools/database/compare-fingerprint.mjs supabase_db_analog_rebuild_main --linked-dir <carpeta enlazada a producción>
+supabase start --workdir tools/database/stacks/restore
+node tools/database/restore-probe.mjs seed supabase_db_analog_rebuild_main
+node tools/database/restore-probe.mjs capture supabase_db_analog_rebuild_main
+node tools/database/restore-probe.mjs restore supabase_db_analog_restore_main <carpeta que imprimió capture>
+node tools/database/load-reference-rows.mjs supabase_db_analog_rebuild_main --linked-dir <carpeta enlazada a producción>
+node tools/database/run-sql-tests.mjs supabase_db_analog_rebuild_main
+supabase stop --workdir tools/database/stacks/rebuild --no-backup
+supabase stop --workdir tools/database/stacks/restore --no-backup
+```
+
+`compare-fingerprint.mjs` y `load-reference-rows.mjs` solo leen producción. Los catálogos aprobados (monedas, monturas, fabricantes, cámaras y films) se copian a la base local y nunca al repo. El ensayo de restauración va antes de cargar catálogos, porque parte de una base sin filas. Para volver a empezar, `supabase stop --no-backup` borra la base local.
 
 ### Web de staging (por configurar en Vercel)
 

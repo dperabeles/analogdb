@@ -38,7 +38,7 @@ test('a clean structure has no problems', () => {
 for (const bad of [
   'COPY public.rolls (id) FROM stdin;',
   'INSERT INTO public.profiles VALUES (1);',
-  "select 'ana@gmail.com';",
+  "select 'alguien@correo.test';",
   "select '9f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f'::uuid;",
   "select 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.abc';",
   "select 'Bearer sk_live_abcdefghijklmnop';",
@@ -56,7 +56,7 @@ test('seed rows are allowed only in the operational tables', () => {
   assert.deepEqual(scanPublicCapture("insert into app_private.feature_flags(feature) values ('x');\n", { seedRows: true }), []);
   assert.ok(scanPublicCapture("insert into public.profiles(id) values (1);\n", { seedRows: true }).length > 0);
   assert.ok(scanPublicCapture("insert into app_private.feature_members(feature) values ('x');\n", { seedRows: true }).length > 0);
-  assert.ok(scanPublicCapture("select 'a@b.co';\n", { seedRows: true }).length > 0);
+  assert.ok(scanPublicCapture("select 'x@y.test';\n", { seedRows: true }).length > 0);
 });
 
 test('the checkpoint hashes match the files', async () => {
