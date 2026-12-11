@@ -4,16 +4,14 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML_PATH = ROOT / "analog-db-dashboard.html"
-SCHEMA_PATH = ROOT / "supabase" / "schema.sql"
 MIGRATION_PATH = ROOT / "supabase" / "migrations" / "20260501_roll_exposure_settings.sql"
 
 
 class ExposureSettingsTests(unittest.TestCase):
     def test_roll_exposures_schema_contract_exists(self):
-        schema = SCHEMA_PATH.read_text()
         migration = MIGRATION_PATH.read_text()
 
-        for sql in (schema, migration):
+        for sql in (migration,):
             self.assertIn("public.roll_exposures", sql)
             self.assertIn("roll_id bigint not null references public.rolls(id) on delete cascade", sql)
             self.assertIn("frame_number integer not null check (frame_number > 0)", sql)
@@ -23,10 +21,9 @@ class ExposureSettingsTests(unittest.TestCase):
             self.assertIn("multiple_exposures boolean", sql)
 
     def test_rolls_flat_exposes_frame_settings_count(self):
-        schema = SCHEMA_PATH.read_text()
         migration = MIGRATION_PATH.read_text()
 
-        for sql in (schema, migration):
+        for sql in (migration,):
             self.assertIn('as "FRAME SETTINGS"', sql)
             self.assertIn('r.updated_at,\n  coalesce(re_stats.frame_settings_count, 0)::integer as "FRAME SETTINGS"', sql)
             self.assertIn("left join lateral", sql)

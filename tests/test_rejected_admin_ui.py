@@ -3,7 +3,6 @@ import unittest
 
 
 HTML_PATH = Path(__file__).resolve().parents[1] / "analog-db-dashboard.html"
-SCHEMA_PATH = Path(__file__).resolve().parents[1] / "supabase" / "schema.sql"
 MIGRATION_PATH = Path(__file__).resolve().parents[1] / "supabase" / "migrations" / "20260429_reactivate_rejected_profiles.sql"
 
 
@@ -21,7 +20,7 @@ class RejectedAdminUiTests(unittest.TestCase):
         self.assertIn("font-size:10px;color:rgba(232,223,209,0.42);margin-top:8px;text-align:right;word-break:break-word;", html)
 
     def test_admin_status_function_allows_pending_and_clears_rejection_metadata(self):
-        schema = SCHEMA_PATH.read_text()
+        schema = MIGRATION_PATH.read_text()
 
         self.assertIn("if p_status not in ('pending', 'approved', 'rejected') then", schema)
         self.assertIn("rejected_at = case when p_status = 'rejected' then now() else null end", schema)

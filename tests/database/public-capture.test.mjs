@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { guardCapture, scanPublicCapture } from '../../tools/database/capture-schema.mjs';
+import { assertProductionLinked, PRODUCTION_REF } from '../../tools/database/production-link.mjs';
+
+async function linkedDir(ref) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'linked-'));
+  if (ref !== null) {
+    await mkdir(path.join(dir, 'supabase', '.temp'), { recursive: true });
+    await writeFile(path.join(dir, 'supabase', '.temp', 'project-ref'), ref + '\n');
+  }
+  return dir;
+}
+
+test('the production link is enforced', async () => {
+  assert.equal(PRODUCTION_REF, 'dqjjxxqruxxfsfoejdzl');
+  for (const [ref, ok] of [['dqjjxxqruxxfsfoejdzl', true], ['wxwfcxlyqnczujuoqnlj', false], [null, false], ['', false]]) {
+    const dir = await linkedDir(ref);
+    try {
+      if (ok) assert.doesNotThrow(() => assertProductionLinked(dir));
+      else assert.throws(() => assertProductionLinked(dir), /production|linked|project-ref/i, String(ref));
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('a clean structure has no problems', () => {
+  assert.deepEqual(scanPublicCapture('CREATE TABLE public.x (id bigint);\n'), []);
+  assert.deepEqual(scanPublicCapture("select 'zz@example.invalid';\n"), []);
+  assert.deepEqual(scanPublicCapture("select '00000000-0000-0000-0000-000000000000'::uuid;\n"), []);
+  assert.deepEqual(scanPublicCapture(
+    "CREATE FUNCTION f() RETURNS void AS $$ begin insert into public.labs(name) values ('x'); end $$;\n"), []);
+});
+
+for (const bad of [
+  'COPY public.rolls (id) FROM stdin;',
+  'INSERT INTO public.profiles VALUES (1);',
+  "select 'ana@gmail.com';",
+  "select '9f1c2b8e-1d2a-4c3b-9e8f-0a1b2c3d4e5f'::uuid;",
+  "select 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.abc';",
+  "select 'Bearer sk_live_abcdefghijklmnop';",
+]) test(`flags ${bad.slice(0, 40)}`, () => assert.ok(scanPublicCapture(bad + '\n').length > 0, bad));
+
+test('the committed capture is clean', async () => {
+  for (const file of ['supabase/schema.sql', 'supabase/baseline/auth-links.sql']) {
+    assert.deepEqual(scanPublicCapture(await readFile(file, 'utf8')), [], file);
+  }
+  const seed = await readFile('supabase/baseline/operational-seed.sql', 'utf8');
+  assert.deepEqual(scanPublicCapture(seed, { seedRows: true }), []);
+});
+
+test('seed rows are allowed only in the operational tables', () => {
+  assert.deepEqual(scanPublicCapture("insert into app_private.feature_flags(feature) values ('x');\n", { seedRows: true }), []);
+  assert.ok(scanPublicCapture("insert into public.profiles(id) values (1);\n", { seedRows: true }).length > 0);
+  assert.ok(scanPublicCapture("insert into app_private.feature_members(feature) values ('x');\n", { seedRows: true }).length > 0);
+  assert.ok(scanPublicCapture("select 'a@b.co';\n", { seedRows: true }).length > 0);
+});
+
+test('the checkpoint hashes match the files', async () => {
+  const checkpoint = JSON.parse(await readFile('supabase/baseline/checkpoint.json', 'utf8'));
+  assert.equal(checkpoint.productionRef, 'dqjjxxqruxxfsfoejdzl');
+  assert.ok(checkpoint.files.length >= 4);
+  for (const entry of checkpoint.files) {
+    const bytes = await readFile(entry.path);
+    assert.equal(bytes.length, entry.bytes, entry.path);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, entry.path);
+  }
+});
+
+const dump = (extra) => `CREATE SCHEMA IF NOT EXISTS "app_private";\nALTER SCHEMA "app_private" OWNER TO "postgres";\n${extra}\n`;
+const role = ['service', 'role'].join('_');
+
+test('role-name grant lines carry the approved scan marker, nothing else does', () => {
+  const out = guardCapture(dump(`GRANT ALL ON TABLE "public"."x" TO "${role}";\nGRANT ALL ON TABLE "public"."x" TO "anon";`), '2026-12-11');
+  const marked = out.split('\n').filter((line) => line.includes('secret-scan: allow'));
+  assert.equal(marked.length, 1);
+  assert.match(marked[0], new RegExp(`^GRANT ALL ON TABLE "public"\\."x" TO "${role}"; -- secret-scan: allow`));
+});
+
+test('a role name inside a function body or an unfinished statement is refused', () => {
+  assert.throws(() => guardCapture(dump(`CREATE FUNCTION f() RETURNS text AS $$ select '${role}' $$;`), 'd'), /role name/i);
+  assert.throws(() => guardCapture(dump(`COMMENT ON TABLE "public"."x" IS 'for ${role}\nmore';`), 'd'), /role name/i);
+});
+
+test('the guard header and the builder grant wrap the dump', () => {
+  const out = guardCapture(dump(''), '2026-12-11');
+  assert.match(out, /^-- Structure of production/);
+  assert.match(out, /analog\.bootstrap_mode/);
+  assert.match(out, /GRANT USAGE, CREATE ON SCHEMA "app_private" TO "analog_profile_identity_executor";/);
+  assert.match(out, /REVOKE CREATE ON SCHEMA "app_private" FROM "analog_profile_identity_executor";\n$/);
+});

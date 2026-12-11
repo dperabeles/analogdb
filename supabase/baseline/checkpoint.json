@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "recordedAt": "2026-12-11",
+  "productionRef": "dqjjxxqruxxfsfoejdzl",
+  "sourceBaseCommit": "3cd5c61f1aa4d170dfbc175aeaf70c32d08e9361",
+  "files": [
+    {
+      "path": "supabase/schema.sql",
+      "bytes": 471924,
+      "sha256": "1c50f710c2188375c63fb737bd72211b2e5138fc09d4812981ec2fe0b86b1630"
+    },
+    {
+      "path": "supabase/baseline/prerequisites.sql",
+      "bytes": 2823,
+      "sha256": "ecf192de504f0f2801cde9b558e8b299af433520e06727e56601a9f561253045"
+    },
+    {
+      "path": "supabase/baseline/auth-links.sql",
+      "bytes": 792,
+      "sha256": "3a1c3611a06e3b3f92bfd1a7a7bd0e22b19c657a1f64270642815ffc7bf88b0c"
+    },
+    {
+      "path": "supabase/baseline/operational-seed.sql",
+      "bytes": 1104,
+      "sha256": "0b9a6d595983500aad487932c676a52f3f23c3cf5f62acf7ebd340e26a347ccb"
+    }
+  ]
+}
