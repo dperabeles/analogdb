@@ -98,10 +98,14 @@ export async function prepareRestore(container, directory) {
     // grants. Preserve them under their actual owner, not impersonated postgres.
     .replace(/^(ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public GRANT ALL ON (?:SEQUENCES|FUNCTIONS|TABLES) TO (?:postgres|anon|authenticated|service_role);)$/gm, // secret-scan: allow (Postgres role name, no value)
       'reset role;\n$1\nset local role postgres;');
-  const [prerequisites, authLinks, assertions] = await Promise.all([
+  const [prerequisites, authLinks, assertions, localEngine, localGuard] = await Promise.all([
     sqlFile('baseline/prerequisites.sql'), sqlFile('baseline/auth-links.sql'),
     sqlFile('tests/restore_fixture_assertions.sql'),
+    sqlFile('baseline/local-engine.sql'), sqlFile('baseline/local-guard.sql'),
   ]);
+  // Same guard as the rebuilt base: nothing restored here may call out.
+  const guard = [localEngine,
+    `begin; set local analog.bootstrap_mode='empty-local';\n${localGuard}\ncommit;`];
   const sql = ['begin;', 'set local role postgres;', "set local analog.bootstrap_mode='empty-local';", emptyTarget,
     files['roles.sql'], prerequisites, schema,
     'revoke create on schema app_private from analog_profile_identity_executor;', authLinks,
@@ -110,7 +114,7 @@ export async function prepareRestore(container, directory) {
     'set local search_path=public,extensions;',
     "select cron.schedule('profile_username_cleanup','0 * * * *','select app_private.cleanup_username_holds();');",
     assertions, 'set constraints all immediate;', 'commit;'].join('\n');
-  return { container, sourceContainer: inventory.sourceContainer, sql };
+  return { container, sourceContainer: inventory.sourceContainer, guard, sql };
 }
 
 function dockerExec(container, args, input) {
@@ -187,6 +191,7 @@ async function restore(container, directory) {
     then 'RESTORE_CAN_USE_POSTGRES' else 'RESTORE_NEEDS_ADMIN' end;`);
   if (!capability.includes('RESTORE_CAN_USE_POSTGRES') && !capability.includes('RESTORE_NEEDS_ADMIN')) fail('Restore privilege inspection failed');
   const user = capability.includes('RESTORE_NEEDS_ADMIN') ? 'supabase_admin' : 'postgres';
+  for (const step of prepared.guard) executeLocalSql(container, step, { user: 'supabase_admin' });
   // Local image requires password authentication for supabase_admin. Read its
   // own synthetic managed password inside the container, never print/export it.
   dockerExec(container, ['sh', '-c', 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"', 'psql',

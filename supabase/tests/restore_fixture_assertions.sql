@@ -5,7 +5,8 @@ declare
   expected jsonb := '{"auth.users":1,"auth.sessions":1,"public.profiles":1,"public.user_roles":1,
     "public.cameras":1,"public.lenses":1,"public.film_stocks":1,"public.rolls":1,
     "public.roll_exposures":1,"public.profile_preferences":1,"public.annual_film_goals":1,
-    "app_private.identity_policy":1,"app_private.username_claims":4,"app_private.profile_identities":1}';
+    "app_private.identity_policy":1,"app_private.username_claims":4,"app_private.profile_identities":1,
+    "app_private.feature_flags":2,"public.manufacturers":1}';
   item record; amount bigint; qualified text; fixture_camera bigint; fixture_lens bigint; fixture_stock bigint;
   current_role_name name := current_user; restored_state jsonb;
 begin
@@ -58,7 +59,13 @@ begin
   assert not has_table_privilege('authenticated','app_private.username_claims','SELECT'), 'Registry private';
   assert not has_function_privilege('anon','public.save_my_profile_edit(boolean,text,text,bigint,bigint,bigint,text,timestamptz)','EXECUTE'), 'Anonymous writer denied';
   assert not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-    where n.nspname in ('public','app_private') and c.relkind in ('r','p') and not c.relrowsecurity), 'Application tables retain RLS';
+    where n.nspname='public' and c.relkind in ('r','p') and not c.relrowsecurity), 'Application tables retain RLS';
+  -- Some app_private tables have no RLS in production; they must stay out of
+  -- reach of the API roles instead.
+  assert not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    cross join (values ('anon'),('authenticated')) r(role_name)
+    where n.nspname='app_private' and c.relkind in ('r','p') and not c.relrowsecurity
+      and has_table_privilege(r.role_name,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')), 'Private tables without RLS stay unreachable';
   assert (select count(*) from pg_trigger where tgrelid='auth.users'::regclass and not tgisinternal
     and tgname in ('on_auth_user_created_create_profile','zz_auth_user_claim_username','release_username_before_auth_delete'))=3, 'Auth links restored';
   perform set_config('request.jwt.claims','{"sub":"f1510000-0000-4000-8000-000000000001","role":"authenticated","session_id":"f1520000-0000-4000-8000-000000000001"}',true);

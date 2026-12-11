@@ -37,6 +37,13 @@ test('preparation accepts a complete synthetic bundle without changing its files
     const prepared = await prepareRestore(target, directory);
     assert.equal(prepared.container, target);
     assert.equal(prepared.sourceContainer, source);
+    // The target is guarded like the rebuilt base before anything is restored:
+    // the engine workaround first (outside a transaction), then local-guard.
+    assert.equal(prepared.guard.length, 2);
+    assert.match(prepared.guard[0], /alter system set supautils\.hint_roles = ''/);
+    assert.match(prepared.guard[1], /^begin; set local analog\.bootstrap_mode='empty-local';/);
+    assert.match(prepared.guard[1], /analog_local\.outbound_calls/);
+    assert.match(prepared.guard[1], /commit;$/);
     assert.deepEqual(await readdir(directory), files);
     const after = await Promise.all(files.map((file) => readFile(path.join(directory, file))));
     assert.deepEqual(after, before);

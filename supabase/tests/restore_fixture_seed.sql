@@ -21,8 +21,9 @@ begin
     values(account,'QA Restore','Camera',false) returning id into camera;
   insert into public.lenses(owner_user_id,maker,model,mount,show_in_quick_mode)
     values(account,'QA Restore','Lens 35','QA',false) returning id into lens;
-  insert into public.film_stocks(manufacturer,name,iso,type)
-    values('QA Restore','Synthetic 400',400,'B/W') returning id into stock;
+  -- The account's own private stock: rolls may only use a stock their owner can see.
+  insert into public.film_stocks(manufacturer,name,iso,type,created_by)
+    values('QA Restore','Synthetic 400',400,'B/W',account) returning id into stock;
   insert into public.rolls(owner_user_id,client_uuid,code,film_stock_id,camera_id,lens_id,
     format,exp_count,exp_taken,status,finished,fresh,expiration_date,notes)
     values(account,'f1540000-0000-4000-8000-000000000001','QA-RESTORE-1',stock,camera,lens,

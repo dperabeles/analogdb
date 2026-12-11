@@ -81,15 +81,14 @@ configuración externa; no sustituye las aserciones funcionales ni un restore.
 
 ### Límite conocido del motor local
 
-La imagen probada `supabase/postgres:17.6.1.106` falla con SIGSEGV en la ruta de
-EXECUTE denegado para anon/authenticated. Es el bug de `supautils.hint_roles`
-[reportado por Supabase](https://github.com/supabase/supautils/issues/214), corregido
-en otra versión del motor. No es un rechazo SQLSTATE42501 ni una prueba verde.
-El probe de recuperación comprueba la ACL real con `has_function_privilege`,
-como recomienda ese reporte; no concede permisos ni cambia configuración para
-pasar. El comando independiente `denial` exige42501 y falla ante crash/desconexión.
-Ejecutarlo sólo después de comprobar que la imagen local contiene la corrección.
-No actualizar el motor productivo ni inferir su versión de esta imagen local.
+La imagen local de Supabase falla con SIGSEGV en la ruta de EXECUTE denegado para
+anon/authenticated mientras `supautils.hint_roles` tiene valor: el bug de
+[supautils reportado por Supabase](https://github.com/supabase/supautils/issues/214).
+`local-engine.sql` vacía esa lista en los stacks locales (reconstrucción y destino
+del restore); solo se pierde la pista del mensaje de error, los permisos y el
+SQLSTATE no cambian. Con eso, `restore-probe.mjs denial` comprueba en vivo que anon
+recibe 42501, y el probe de recuperación sigue comprobando además la ACL real con
+`has_function_privilege`. No se toca el motor de producción.
 
 ## Pruebas SQL en la base local
 
