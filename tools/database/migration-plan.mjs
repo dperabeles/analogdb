@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './cli.mjs';
 
 const logicalName = /^[a-z][a-z0-9_]*$/;
 const recordedNameFormat = /^[a-z0-9][a-z0-9_]*$/;
@@ -150,7 +150,7 @@ async function main(args) {
   if (plan.warnings.length) process.exitCode = 2;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch((error) => {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;

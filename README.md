@@ -93,13 +93,16 @@ supabase start --workdir tools/database/stacks/restore
 node tools/database/restore-probe.mjs seed supabase_db_analog_rebuild_main
 node tools/database/restore-probe.mjs capture supabase_db_analog_rebuild_main
 node tools/database/restore-probe.mjs restore supabase_db_analog_restore_main <carpeta que imprimió capture>
+supabase stop --workdir tools/database/stacks/rebuild --no-backup
+supabase start --workdir tools/database/stacks/rebuild
+node tools/database/rebuild-local.mjs bootstrap supabase_db_analog_rebuild_main
 node tools/database/load-reference-rows.mjs supabase_db_analog_rebuild_main --linked-dir <carpeta enlazada a producción>
 node tools/database/run-sql-tests.mjs supabase_db_analog_rebuild_main
 supabase stop --workdir tools/database/stacks/rebuild --no-backup
 supabase stop --workdir tools/database/stacks/restore --no-backup
 ```
 
-`compare-fingerprint.mjs` y `load-reference-rows.mjs` solo leen producción. Los catálogos aprobados (monedas, monturas, fabricantes, cámaras y films) se copian a la base local y nunca al repo. El ensayo de restauración va antes de cargar catálogos, porque parte de una base sin filas. Para volver a empezar, `supabase stop --no-backup` borra la base local.
+`compare-fingerprint.mjs` y `load-reference-rows.mjs` solo leen producción. Los catálogos aprobados (monedas, monturas, fabricantes, cámaras y films) se copian a la base local y nunca al repo. El ensayo de restauración va antes de cargar catálogos, porque parte de una base sin filas, y deja su cuenta sintética en el origen: por eso la base se levanta otra vez antes de cargar catálogos. `npm test` falla si hay una migración más nueva que la captura. Para volver a empezar, `supabase stop --no-backup` borra la base local.
 
 ### Web de staging (por configurar en Vercel)
 

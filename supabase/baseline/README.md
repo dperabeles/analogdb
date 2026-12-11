@@ -15,7 +15,10 @@ node tools/database/capture-schema.mjs --linked-dir <carpeta enlazada a producci
 Exige que la carpeta esté enlazada a producción, solo lee (`supabase db dump`),
 rechaza la captura si encuentra filas, correos, UUID, tokens o llaves
 (`scanPublicCapture`) y actualiza `checkpoint.json` con el tamaño y el sha256 de
-cada archivo de esta carpeta. `--checkpoint-only` solo recalcula el checkpoint.
+cada archivo de esta carpeta, más la migración más nueva que la captura ya
+incluye. `npm test` falla si `supabase/migrations/` tiene una más nueva: una
+migración sin captura nueva no pasa CI. `--checkpoint-only` solo recalcula los
+hashes y conserva la fecha, el commit y la migración de la última captura.
 
 ## Reconstrucción local, no despliegue
 
@@ -38,7 +41,9 @@ node tools/database/rebuild-local.mjs verify supabase_db_analog_rebuild_main
    motor local (ver abajo).
 2. `local-guard.sql` (su propia transacción): quita `pg_graphql`, deja `pg_net`
    donde lo tiene producción y cambia `net.http_post` por una versión local que
-   anota cada envío en `analog_local.outbound_calls` sin salir a la red.
+   anota cada envío en `analog_local.outbound_calls` sin salir a la red. Un
+   trigger en `net.http_request_queue` hace lo mismo con cualquier otro envío de
+   `pg_net` (`http_get`, `http_delete` o uno futuro): la fila nunca entra a la cola.
 3. En una sola transacción: `prerequisites.sql` (Auth, rol NOLOGIN, extensiones,
    defaults ACL del constructor), `schema.sql`, `auth-links.sql` (los cuatro
    triggers de producción en `auth.users`), `operational-seed.sql` (política de
@@ -47,8 +52,9 @@ node tools/database/rebuild-local.mjs verify supabase_db_analog_rebuild_main
    y `baseline_contract.sql`.
 4. Commit y el mismo contrato desde otra conexión.
 
-El contrato prueba, dentro de un rollback, que ni una llamada directa a
-`net.http_post` ni los triggers que avisan por HTTP llegan a la cola de `pg_net`.
+El contrato prueba, dentro de un rollback, que ni las llamadas directas a
+`net.http_post`, `http_get` y `http_delete` ni los triggers que avisan por HTTP
+llegan a la cola de `pg_net`.
 Repetir bootstrap sobre una base existente falla. No se debe aplicar nada de esto
 a producción.
 
@@ -59,8 +65,9 @@ node tools/database/compare-fingerprint.mjs supabase_db_analog_rebuild_main --li
 ```
 
 Corre `catalog_fingerprint.sql` en los dos lados (columnas, constraints,
-funciones y ACL, tablas y ACL, políticas, triggers, índices, vistas, tipos,
-secuencias, extensiones y jobs de cron) e imprime `EQUAL`, `DIFFERENT` o `ERROR`.
+funciones y ACL, tablas y secuencias con su ACL, permisos por columna, permisos
+de esquema, privilegios por omisión, políticas, triggers, índices, vistas, tipos,
+extensiones y jobs de cron) e imprime `EQUAL`, `DIFFERENT` o `ERROR`.
 Una sección vacía o ausente es un error, nunca un empate. Las diferencias de
 plataforma aceptadas van en `platform-differences.json`, con su motivo; hoy no
 hay ninguna.

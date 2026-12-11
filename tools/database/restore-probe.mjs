@@ -4,9 +4,10 @@ import { constants } from 'node:fs';
 import { chmod, mkdtemp, open, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { createManifest, verifyManifest } from './backup-manifest.mjs';
 import { executeLocalSql, inspectTarget } from './rebuild-local.mjs';
+import { isMain } from './cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const projectRef = 'synthetic_profile_restore';
@@ -199,7 +200,7 @@ async function restore(container, directory) {
   await verifyFixture(container);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   try {
     const [operation, container, directory, ...extra] = process.argv.slice(2);
     if (!container || extra.length || !['seed', 'capture', 'restore', 'verify', 'denial'].includes(operation) ||

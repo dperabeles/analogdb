@@ -53,9 +53,33 @@ with settings as materialized (
   select 'table_acl',n.nspname||'.'||c.relname||':'||coalesce(r.rolname,'public')||':'||a.privilege_type,
     a.is_grantable::text
   from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
-  cross join lateral pg_catalog.aclexplode(coalesce(c.relacl,pg_catalog.acldefault('r',c.relowner))) a
+  cross join lateral pg_catalog.aclexplode(coalesce(c.relacl,
+    pg_catalog.acldefault(case when c.relkind='S' then 's' else 'r' end::"char",c.relowner))) a
   left join pg_catalog.pg_roles r on r.oid=a.grantee
-  where n.nspname in ('public','app_private') and c.relkind in ('r','p','v')
+  where n.nspname in ('public','app_private') and c.relkind in ('r','p','v','m','S')
+  union all
+  select 'column_acl',n.nspname||'.'||c.relname||'.'||att.attname||':'||coalesce(r.rolname,'public')||':'||a.privilege_type,
+    a.is_grantable::text
+  from pg_catalog.pg_attribute att join pg_catalog.pg_class c on c.oid=att.attrelid
+  join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+  cross join lateral pg_catalog.aclexplode(att.attacl) a
+  left join pg_catalog.pg_roles r on r.oid=a.grantee
+  where n.nspname in ('public','app_private') and att.attacl is not null and not att.attisdropped
+  union all
+  select 'schema_acl',n.nspname||':'||coalesce(r.rolname,'public')||':'||a.privilege_type,a.is_grantable::text
+  from pg_catalog.pg_namespace n
+  cross join lateral pg_catalog.aclexplode(coalesce(n.nspacl,pg_catalog.acldefault('n',n.nspowner))) a
+  left join pg_catalog.pg_roles r on r.oid=a.grantee
+  where n.nspname in ('public','app_private')
+  union all
+  select 'default_acl',d.defaclrole::regrole::text||':'||coalesce(d.defaclnamespace::regnamespace::text,'*')||':'||
+    d.defaclobjtype::text||':'||coalesce(r.rolname,'public')||':'||a.privilege_type,a.is_grantable::text
+  from pg_catalog.pg_default_acl d
+  cross join lateral pg_catalog.aclexplode(d.defaclacl) a
+  left join pg_catalog.pg_roles r on r.oid=a.grantee
+  -- Global defaults and the application schemas, like every other section;
+  -- platform schemas (the local image adds supabase_functions) stay out.
+  where d.defaclnamespace=0 or d.defaclnamespace::regnamespace::text in ('public','app_private')
   union all
   select 'function_acl',n.nspname||'.'||p.proname||'('||pg_catalog.pg_get_function_identity_arguments(p.oid)||'):'||
     coalesce(r.rolname,'public')||':'||a.privilege_type,a.is_grantable::text

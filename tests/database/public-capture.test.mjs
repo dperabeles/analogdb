@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { guardCapture, scanPublicCapture } from '../../tools/database/capture-schema.mjs';
-import { assertProductionLinked, PRODUCTION_REF } from '../../tools/database/production-link.mjs';
+import { assertProductionLinked, productionCliArgs, PRODUCTION_REF } from '../../tools/database/production-link.mjs';
 
 async function linkedDir(ref) {
   const dir = await mkdtemp(path.join(tmpdir(), 'linked-'));
@@ -91,4 +91,45 @@ test('the guard header and the builder grant wrap the dump', () => {
   assert.match(out, /analog\.bootstrap_mode/);
   assert.match(out, /GRANT USAGE, CREATE ON SCHEMA "app_private" TO "analog_profile_identity_executor";/);
   assert.match(out, /REVOKE CREATE ON SCHEMA "app_private" FROM "analog_profile_identity_executor";\n$/);
+});
+
+test('the CLI reads the same linked folder that was checked', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'linked-'));
+  try {
+    await mkdir(path.join(dir, 'supabase', '.temp'), { recursive: true });
+    await writeFile(path.join(dir, 'supabase', '.temp', 'project-ref'), PRODUCTION_REF);
+    // Without --workdir the CLI may walk up to another supabase/config.toml.
+    assert.deepEqual(productionCliArgs(dir, ['db', 'query', '--linked']),
+      ['--workdir', path.resolve(dir), 'db', 'query', '--linked']);
+    await writeFile(path.join(dir, 'supabase', '.temp', 'project-ref'), 'wxwfcxlyqnczujuoqnlj');
+    assert.throws(() => productionCliArgs(dir, ['db', 'query', '--linked']), /not production/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('tools that read production only call the CLI through the checked arguments', async () => {
+  for (const tool of ['capture-schema.mjs', 'compare-fingerprint.mjs', 'load-reference-rows.mjs']) {
+    const source = await readFile(path.join('tools/database', tool), 'utf8');
+    assert.doesNotMatch(source, /execFileSync\('supabase', \[/, `${tool} calls the CLI directly`);
+    assert.match(source, /productionCliArgs\(/, `${tool} does not use productionCliArgs`);
+  }
+});
+
+test('secrets without a known prefix and URLs carrying a token are refused', () => {
+  // Invented values with the shapes of a push secret and a signed URL.
+  const hex = '0123456789abcdef'.repeat(3);
+  const base64 = 'QWxsIG9mIHRoaXMgaXMgaW52ZW50ZWQgZm9yIGEgdGVzdA==';
+  assert.ok(scanPublicCapture(`select '${hex}';\n`).some((p) => /secret-like literal/.test(p)));
+  assert.ok(scanPublicCapture(`select '${base64}';\n`).some((p) => /secret-like literal/.test(p)));
+  assert.ok(scanPublicCapture("select 'https://example.invalid/hook?apikey=abc';\n").some((p) => /token in a URL/.test(p)));
+  assert.ok(scanPublicCapture("select 'https://example.invalid/x?a=1&token=abc';\n").some((p) => /token in a URL/.test(p)));
+  // Long identifiers and alphabets in the real capture stay allowed.
+  assert.deepEqual(scanPublicCapture("select 'supports_interchangeable_lenses', 'abcdefghijklmnopqrstuvwxyz';\n"), []);
+});
+
+test('the capture is as new as the newest migration (a migration PR brings its capture)', async () => {
+  const checkpoint = JSON.parse(await readFile('supabase/baseline/checkpoint.json', 'utf8'));
+  const { readdir } = await import('node:fs/promises');
+  const newest = (await readdir('supabase/migrations')).filter((f) => f.endsWith('.sql')).sort().at(-1);
+  assert.equal(checkpoint.latestMigration, newest,
+    'supabase/schema.sql was not captured again after the newest migration: run capture-schema.mjs --linked-dir');
 });

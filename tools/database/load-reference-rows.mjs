@@ -6,7 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { executeLocalSql, inspectTarget } from './rebuild-local.mjs';
-import { assertProductionLinked } from './production-link.mjs';
+import { assertProductionLinked, productionCliArgs } from './production-link.mjs';
+import { isMain } from './cli.mjs';
 
 const PEOPLE = ['created_by', 'reviewed_by'];
 const BLANK = ['created_by', 'reviewed_by', 'merged_into'];
@@ -39,7 +40,7 @@ export function assertNoPeople(rows, table) {
 }
 
 function readProduction(linkedDir, sql) {
-  const out = execFileSync('supabase', ['db', 'query', '--linked', '--agent=no', '-o', 'json', sql],
+  const out = execFileSync('supabase', productionCliArgs(linkedDir, ['db', 'query', '--linked', '--agent=no', '-o', 'json', sql]),
     { cwd: linkedDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000, maxBuffer: 64_000_000 });
   const rows = JSON.parse(out.slice(out.indexOf('[')));
   if (!Array.isArray(rows)) throw new Error('Production query returned no rows array');
@@ -70,7 +71,7 @@ export async function loadReferenceRows(container, linkedDir) {
   return { local: true, productionChanged: false, counts };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [container, flag, linkedDir, ...extra] = process.argv.slice(2);
   try {
     if (!container || flag !== '--linked-dir' || !linkedDir || extra.length) {

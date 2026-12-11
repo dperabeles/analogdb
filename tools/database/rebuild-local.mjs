@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -71,7 +72,7 @@ export async function reconstructLocal(container, operation) {
   return { operation, local: true, verified: true, productionChanged: false };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   try {
     const [operation, container, ...extra] = process.argv.slice(2);
     if (!operation || !container || extra.length) throw new Error('Usage: rebuild-local.mjs bootstrap|contracts|verify <dedicated-container>');

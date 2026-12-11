@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executeLocalSql } from './rebuild-local.mjs';
+import { isMain } from './cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TESTS = path.join(root, 'supabase/tests');
@@ -93,7 +94,7 @@ function firstError(stderr) {
   return (stderr.split('\n').find((l) => l.startsWith('ERROR:')) ?? stderr.split('\n')[0] ?? '').slice(0, 160);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [container, ...requested] = process.argv.slice(2);
   if (!container) { console.error('Usage: run-sql-tests.mjs <local-container> [file.sql ...]'); process.exit(1); }
   const files = requested.length ? requested : selectTests(readdirSync(TESTS));

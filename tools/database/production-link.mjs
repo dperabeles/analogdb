@@ -16,3 +16,11 @@ export function assertProductionLinked(dir) {
   }
   if (ref !== PRODUCTION_REF) throw new Error(`Linked directory is not production (project-ref ${ref || 'empty'})`);
 }
+
+// Supabase CLI arguments for a read of production: the link is checked, and
+// --workdir pins the CLI to that same folder so it cannot walk up to another
+// supabase/config.toml and read a different project.
+export function productionCliArgs(dir, args) {
+  assertProductionLinked(dir);
+  return ['--workdir', path.resolve(dir), ...args];
+}

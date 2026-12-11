@@ -7,14 +7,16 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executeLocalSql } from './rebuild-local.mjs';
-import { assertProductionLinked } from './production-link.mjs';
+import { assertProductionLinked, productionCliArgs } from './production-link.mjs';
+import { isMain } from './cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FINGERPRINT = path.join(root, 'supabase/tests/catalog_fingerprint.sql');
 const DIFFERENCES = path.join(root, 'supabase/baseline/platform-differences.json');
 
-export const SECTIONS = ['columns', 'constraints', 'cron_jobs', 'extensions', 'function_acl', 'functions',
-  'indexes', 'policies', 'sequences', 'table_acl', 'table_flags', 'triggers', 'types', 'views'];
+export const SECTIONS = ['column_acl', 'columns', 'constraints', 'cron_jobs', 'default_acl', 'extensions',
+  'function_acl', 'functions', 'indexes', 'policies', 'schema_acl', 'sequences', 'table_acl', 'table_flags',
+  'triggers', 'types', 'views'];
 
 function bySection(rows, side, problems) {
   const map = new Map();
@@ -58,14 +60,14 @@ export function localFingerprint(container) {
 
 export function productionFingerprint(linkedDir) {
   assertProductionLinked(linkedDir);
-  const out = execFileSync('supabase', ['db', 'query', '--linked', '--agent=no', '-o', 'json', '-f', FINGERPRINT],
+  const out = execFileSync('supabase', productionCliArgs(linkedDir, ['db', 'query', '--linked', '--agent=no', '-o', 'json', '-f', FINGERPRINT]),
     { cwd: linkedDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
   const rows = JSON.parse(out.slice(out.indexOf('[')));
   if (!Array.isArray(rows)) throw new Error('Production fingerprint returned no rows');
   return rows;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [container, flag, linkedDir, ...extra] = process.argv.slice(2);
   try {
     if (!container || flag !== '--linked-dir' || !linkedDir || extra.length) {

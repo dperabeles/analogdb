@@ -58,3 +58,25 @@ end
 $local$;
 comment on function net.http_post(text, jsonb, jsonb, jsonb, integer)
   is 'LOCAL STUB: records the call in analog_local.outbound_calls; nothing leaves the machine.';
+
+-- Catch-all for every pg_net sender (http_get, http_delete and any future
+-- one): a row about to enter the queue the background worker sends from is
+-- recorded here instead and never inserted.
+alter table analog_local.outbound_calls add column if not exists method text;
+
+create or replace function analog_local.hold_outbound_request() returns trigger
+language plpgsql security definer set search_path = ''
+as $local$
+begin
+  insert into analog_local.outbound_calls(url, body, params, headers, method)
+    values (new.url,
+            case when new.body is null then null else to_jsonb(encode(new.body, 'escape')) end,
+            null, new.headers, new.method::text);
+  return null;
+end
+$local$;
+revoke all on function analog_local.hold_outbound_request() from public, anon, authenticated;
+
+drop trigger if exists zz_local_hold_outbound on net.http_request_queue;
+create trigger zz_local_hold_outbound before insert on net.http_request_queue
+  for each row execute function analog_local.hold_outbound_request();

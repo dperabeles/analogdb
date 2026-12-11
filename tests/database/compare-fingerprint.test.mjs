@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compareFingerprints, SECTIONS } from '../../tools/database/compare-fingerprint.mjs';
@@ -7,8 +8,20 @@ const all = (n = 3, f = 'a') => SECTIONS.map((s) => g(s, n, f));
 const swap = (rows, section, row) => rows.map((r) => (r.section === section ? row : r));
 
 test('the fingerprint covers the agreed sections', () => {
-  assert.deepEqual([...SECTIONS].sort(), ['columns', 'constraints', 'cron_jobs', 'extensions', 'function_acl',
-    'functions', 'indexes', 'policies', 'sequences', 'table_acl', 'table_flags', 'triggers', 'types', 'views']);
+  assert.deepEqual([...SECTIONS].sort(), ['column_acl', 'columns', 'constraints', 'cron_jobs', 'default_acl',
+    'extensions', 'function_acl', 'functions', 'indexes', 'policies', 'schema_acl', 'sequences', 'table_acl',
+    'table_flags', 'triggers', 'types', 'views']);
+});
+
+test('the fingerprint query emits every section and sees the privileges that decide isolation', async () => {
+  const sql = await readFile('supabase/tests/catalog_fingerprint.sql', 'utf8');
+  for (const section of SECTIONS) assert.match(sql, new RegExp(`'${section}'`), `${section} missing from the query`);
+  assert.match(sql, /attacl/, 'column grants');
+  assert.match(sql, /nspacl/, 'schema grants');
+  assert.match(sql, /pg_default_acl/, 'default privileges');
+  assert.match(sql, /defaclnamespace=0 or d\.defaclnamespace::regnamespace::text in \('public','app_private'\)/,
+    'default privileges scoped like the other sections');
+  assert.match(sql, /relkind in \('r','p','v','m','S'\)/, 'sequence and matview grants in table_acl');
 });
 
 test('equal when every section matches', () => {

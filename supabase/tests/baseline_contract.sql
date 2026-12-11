@@ -41,8 +41,8 @@ begin
 end $$;
 
 -- Nothing reaches the network. Both production paths that call out are
--- exercised inside a subtransaction that is always undone: a direct
--- net.http_post, and an admin action whose trigger posts to the production
+-- exercised inside a subtransaction that is always undone: direct calls to
+-- net.http_post, http_get and http_delete, and an admin action whose trigger posts to the production
 -- Edge Function URL when a webhook secret exists. The queue pg_net sends
 -- from must stay empty; the local record must grow.
 do $$
@@ -53,6 +53,9 @@ declare
 begin
   begin
     perform net.http_post(url := 'https://example.invalid/probe');
+    -- Every other pg_net sender too: a future capture may call them.
+    perform net.http_get(url := 'https://example.invalid/probe-get');
+    perform net.http_delete(url := 'https://example.invalid/probe-delete');
     insert into public.private_app_config(config_key, config_value)
       values ('pending_signup_webhook_secret', 'local-probe-not-a-secret');
     insert into auth.users (id, email, raw_user_meta_data, aud, role)
@@ -63,8 +66,8 @@ begin
     insert into public.admin_actions(action_type, target_user_id, created_by, status)
       values ('promote_to_admin', a, b, 'pending');
     assert (select count(*) from net.http_request_queue) = 0, 'a local call reached the network queue';
-    assert (select count(*) from analog_local.outbound_calls) = recorded_before + 2,
-      'both outbound paths were recorded locally';
+    assert (select count(*) from analog_local.outbound_calls) = recorded_before + 4,
+      'every outbound path was recorded locally';
     raise exception using errcode = 'P0A01', message = 'undo the outbound probe';
   exception when sqlstate 'P0A01' then
     null;

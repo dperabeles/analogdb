@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './cli.mjs';
 
 const artifacts = ['schema.sql', 'data.sql', 'roles.sql', 'inventory.json'];
 
@@ -104,7 +104,7 @@ export async function verifyManifest(directory, { projectRef } = {}) {
   return manifest;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   const [operation, directory, projectRef, ...extra] = process.argv.slice(2);
   try {
     if (!['create', 'verify'].includes(operation) || !directory || !projectRef || extra.length) {

@@ -3,11 +3,12 @@
 // people and secrets before anything is written into the repository.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertProductionLinked, PRODUCTION_REF } from './production-link.mjs';
+import { assertProductionLinked, productionCliArgs, PRODUCTION_REF } from './production-link.mjs';
+import { isMain } from './cli.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
@@ -40,6 +41,12 @@ export function scanPublicCapture(text, { seedRows = false } = {}) {
   if (/eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/.test(text)) problems.push('JWT-like token');
   if (/\b(sk_(live|test)_|sb_secret_|sbp_)[A-Za-z0-9]/.test(text)) problems.push('secret key prefix');
   if (/Bearer\s+[A-Za-z0-9._-]{16,}/.test(text)) problems.push('bearer token');
+  // A push secret or API key without a known prefix: a long quoted literal
+  // that mixes letters and digits (identifiers and alphabets have no digits).
+  for (const [, literal] of text.matchAll(/'([A-Za-z0-9+\/=_-]{32,})'/g)) {
+    if (/[0-9]/.test(literal) && /[A-Za-z]/.test(literal)) problems.push(`secret-like literal ${literal.slice(0, 6)}...`);
+  }
+  if (/[?&](api_?key|access_token|token|key|secret|sig|signature)=/i.test(text)) problems.push('token in a URL'); // secret-scan: allow (query-parameter names in a scanner pattern, no value)
   return problems;
 }
 
@@ -92,14 +99,27 @@ export function fileEntry(relative) {
   return { path: relative, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
-export function writeCheckpoint(date) {
-  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+function newestMigration() {
+  return readdirSync(path.join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql')).sort().at(-1);
+}
+
+// A fresh capture records the commit and the newest migration it follows;
+// --checkpoint-only refreshes the file hashes and keeps those, so it cannot
+// make a stale capture look current.
+export function writeCheckpoint(date, { fresh = false } = {}) {
+  const file = path.join(root, 'supabase/baseline/checkpoint.json');
+  let previous = null;
+  if (!fresh) {
+    try { previous = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error('No checkpoint yet: run a full capture first'); }
+  }
+  const head = fresh ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim() : previous.sourceBaseCommit;
   const files = ['supabase/schema.sql', 'supabase/baseline/prerequisites.sql', 'supabase/baseline/auth-links.sql',
     'supabase/baseline/operational-seed.sql', 'supabase/baseline/local-engine.sql', 'supabase/baseline/local-guard.sql']
     .filter((file) => { try { readFileSync(path.join(root, file)); return true; } catch { return false; } });
-  const checkpoint = { formatVersion: 1, recordedAt: date, productionRef: PRODUCTION_REF,
-    sourceBaseCommit: head, files: files.map(fileEntry) };
-  writeFileSync(path.join(root, 'supabase/baseline/checkpoint.json'), JSON.stringify(checkpoint, null, 2) + '\n');
+  const checkpoint = { formatVersion: 1, recordedAt: fresh ? date : previous.recordedAt, productionRef: PRODUCTION_REF,
+    sourceBaseCommit: head, latestMigration: fresh ? newestMigration() : previous.latestMigration,
+    files: files.map(fileEntry) };
+  writeFileSync(file, JSON.stringify(checkpoint, null, 2) + '\n');
 }
 
 function capture(linkedDir) {
@@ -107,21 +127,21 @@ function capture(linkedDir) {
   const work = mkdtempSync(path.join(tmpdir(), 'analog-capture-'));
   try {
     const dump = path.join(work, 'schema.sql');
-    execFileSync('supabase', ['db', 'dump', '--linked', '--schema', 'public,app_private', '-f', dump],
+    execFileSync('supabase', productionCliArgs(linkedDir, ['db', 'dump', '--linked', '--schema', 'public,app_private', '-f', dump]),
       { cwd: linkedDir, stdio: ['ignore', 'inherit', 'inherit'] });
     const date = new Date().toISOString().slice(0, 10);
     const text = guardCapture(readFileSync(dump, 'utf8'), date);
     const problems = scanPublicCapture(text);
     if (problems.length) throw new Error('Refusing to write the capture:\n- ' + [...new Set(problems)].slice(0, 20).join('\n- '));
     writeFileSync(path.join(root, 'supabase/schema.sql'), text);
-    writeCheckpoint(date);
+    writeCheckpoint(date, { fresh: true });
     console.log(JSON.stringify({ written: 'supabase/schema.sql', bytes: Buffer.byteLength(text) }));
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   try {
     if (args[0] === '--checkpoint-only') writeCheckpoint(new Date().toISOString().slice(0, 10));

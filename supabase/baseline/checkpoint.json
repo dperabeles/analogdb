@@ -2,7 +2,8 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-11",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "8c84684b6667e1406ceec1b4a36c6a5d237c5934",
+  "sourceBaseCommit": "8fbac94dd872a90d75c3f8802a6fc9a5622270b4",
+  "latestMigration": "20261210193515_inbox_develop_waiting_zone_once.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
@@ -31,8 +32,8 @@
     },
     {
       "path": "supabase/baseline/local-guard.sql",
-      "bytes": 2299,
-      "sha256": "4423d1e8decfe94b29906f1371ab66491db836fc0a176cd2998dfb402b4c8c9b"
+      "bytes": 3316,
+      "sha256": "30fa9dc6e61185e6712611443e779fc41c9a88d399581aeb166cb162c3d094df"
     }
   ]
 }
