@@ -88,3 +88,6 @@ verify_jwt = false
 
 [functions.inactivity-mail]
 verify_jwt = false
+
+[functions.apple-revoke]
+verify_jwt = true
