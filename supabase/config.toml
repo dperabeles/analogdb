@@ -85,3 +85,6 @@ verify_jwt = false
 
 [functions.send-push]
 verify_jwt = false
+
+[functions.apple-revoke]
+verify_jwt = true
