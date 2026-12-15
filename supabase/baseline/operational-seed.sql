@@ -14,3 +14,7 @@ select cron.schedule('inbox_tick', '7 * * * *', 'select app_private.inbox_tick()
 select cron.schedule('profile_username_cleanup', '0 * * * *',
   'select app_private.cleanup_username_holds();');
 select cron.schedule('trash_purge', '17 9 * * *', 'select app_private.purge_old_trash()');
+select cron.schedule('inactivity_purge', '30 6 1 * *', 'select app_private.inactivity_purge()');
+select cron.schedule('inactivity_monthly', '0 15 1 * *', 'select app_private.inactivity_monthly()');
+select cron.schedule('inactivity_mail_retry', '37 * * * *',
+  'select app_private.inactivity_mail_flush() where app_private.inactivity_mail_due()');

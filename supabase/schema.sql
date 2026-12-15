@@ -977,6 +977,292 @@ $$;
 ALTER FUNCTION "app_private"."film_unit_expired"("p_expiration" "jsonb", "p_declared_fresh" boolean, "p_on" "date") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_delete_on"("p_last" timestamp with time zone) RETURNS "date"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select (date_trunc('month', (p_last at time zone 'America/Mexico_City') + interval '24 months')
+          + interval '1 month')::date - 1;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_delete_on"("p_last" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_eom"("p_now" timestamp with time zone, "p_months" integer) RETURNS "date"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select (date_trunc('month', p_now at time zone 'America/Mexico_City')
+          + make_interval(months => p_months + 1))::date - 1;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_eom"("p_now" timestamp with time zone, "p_months" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_last_activity"("p_uid" "uuid") RETURNS timestamp with time zone
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select coalesce(
+           greatest(u.last_sign_in_at,
+                    (select p.last_mobile_seen_at from public.profiles p where p.user_id = u.id),
+                    (select max(coalesce(s.refreshed_at at time zone 'UTC', s.updated_at))
+                       from auth.sessions s where s.user_id = u.id)),
+           u.created_at)
+  from auth.users u where u.id = p_uid;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_last_activity"("p_uid" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_mail_claim"("p_limit" integer DEFAULT 50) RETURNS TABLE("id" "uuid", "kind" "text", "email" "text", "locale" "text", "delete_on" "date", "months_inactive" integer, "payload" "jsonb")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  return query
+  with picked as (
+    select m.id from app_private.inactivity_mail m
+     where m.status = 'pending'
+        or (m.status = 'error' and m.attempts < 5)
+        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes')
+     order by m.attempts, m.created_at
+     limit p_limit
+     for update skip locked
+  ), claimed as (
+    update app_private.inactivity_mail m
+       set status = 'sending', claimed_at = now()
+      from picked where m.id = picked.id
+    returning m.*
+  )
+  select c.id, c.kind, u.email::text,
+         coalesce(nullif(u.raw_user_meta_data ->> 'locale', ''), 'es'),
+         c.delete_on,
+         case when u.id is null then null else
+           (select (extract(year from x.g) * 12 + extract(month from x.g))::integer
+              from (select age(now(), app_private.inactivity_last_activity(u.id)) as g) x)
+         end,
+         c.payload
+    from claimed c
+    left join auth.users u on u.id = c.user_id;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_mail_claim"("p_limit" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_mail_complete"("p_id" "uuid", "p_status" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if p_status not in ('sent', 'rejected', 'error') then
+    raise exception 'inactivity_mail_complete: bad status %', p_status;
+  end if;
+  update app_private.inactivity_mail m
+     set status = p_status,
+         attempts = m.attempts + 1,
+         sent_at = case when p_status in ('sent', 'rejected') then now() else m.sent_at end
+   where m.id = p_id;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_mail_complete"("p_id" "uuid", "p_status" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_mail_due"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select exists (
+    select 1 from app_private.inactivity_mail m
+     where m.status = 'pending'
+        or (m.status = 'error' and m.attempts < 5)
+        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes'));
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_mail_due"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_mail_flush"() RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_url text := (select c.config_value from public.private_app_config c where c.config_key = 'inactivity_mail_url');
+  v_secret text := (select c.config_value from public.private_app_config c where c.config_key = 'inactivity_mail_secret');
+begin
+  if nullif(v_url, '') is null or nullif(v_secret, '') is null then
+    return;
+  end if;
+  begin
+    perform net.http_post(
+      url := v_url,
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-inactivity-secret', v_secret),
+      body := '{}'::jsonb,
+      -- Stay connected while the function sends (its budget is 40 s).
+      timeout_milliseconds := 45000
+    );
+  exception when others then
+    raise warning 'inactivity_mail_flush: % %', sqlstate, sqlerrm;
+  end;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_mail_flush"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_monthly"("p_now" timestamp with time zone DEFAULT "now"()) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_two date := app_private.inactivity_eom(p_now, 2);
+  v_this date := app_private.inactivity_eom(p_now, 0);
+  v_due integer;
+  v_rejected integer;
+begin
+  -- 1. Activity after the warning: the clock starts again.
+  with back as (
+    delete from app_private.inactivity_accounts a
+     where app_private.inactivity_last_activity(a.user_id) > a.warned_at
+    returning a.user_id
+  )
+  delete from app_private.inactivity_mail m using back where m.user_id = back.user_id;
+
+  -- 2. New accounts that will be due within two months: warn them now, with
+  --    the date two months ahead (about 90 days).
+  with due as (
+    insert into app_private.inactivity_accounts (user_id, delete_on, warned_at)
+    select u.id, v_two, p_now
+      from auth.users u
+     where not exists (select 1 from app_private.inactivity_accounts a where a.user_id = u.id)
+       and not exists (select 1 from app_private.inactivity_exempt e where e.user_id = u.id)
+       and not exists (select 1 from public.user_roles r where r.user_id = u.id and r.is_founder)
+       and app_private.inactivity_delete_on(app_private.inactivity_last_activity(u.id)) <= v_two
+    returning user_id
+  )
+  insert into app_private.inactivity_mail (kind, user_id, delete_on)
+  select 'warning', due.user_id, v_two from due
+  on conflict do nothing;
+
+  -- 3. A warning that never left, or left too late (less than ~85 days
+  --    before its date): drop it and start the ~90 days again. A warning
+  --    already dated this month's v_two is this month's: a second run the same
+  --    day leaves it alone.
+  with again as (
+    update app_private.inactivity_accounts a
+       set delete_on = v_two, warned_at = p_now, reminded_at = null
+     where a.delete_on < v_two
+       and not exists (select 1 from app_private.inactivity_mail m
+                        where m.user_id = a.user_id and m.kind = 'warning'
+                          and m.delete_on = a.delete_on and m.status in ('sent', 'rejected')
+                          and m.sent_at::date <= a.delete_on - 85)
+    returning a.user_id
+  ), dropped as (
+    delete from app_private.inactivity_mail m using again
+     where m.user_id = again.user_id and m.status not in ('sent', 'rejected')
+    returning m.user_id
+  )
+  insert into app_private.inactivity_mail (kind, user_id, delete_on)
+  select 'warning', again.user_id, v_two from again
+  on conflict do nothing;
+
+  -- 4. Due at the end of this month: a last reminder to each, and the count
+  --    to the owner.
+  with remind as (
+    update app_private.inactivity_accounts a
+       set reminded_at = p_now
+     where a.delete_on = v_this and a.reminded_at is null
+    returning a.user_id
+  )
+  insert into app_private.inactivity_mail (kind, user_id, delete_on)
+  select 'last_reminder', remind.user_id, v_this from remind
+  on conflict do nothing;
+
+  select count(*),
+         count(*) filter (where exists (
+           select 1 from app_private.inactivity_mail m
+            where m.user_id = a.user_id and m.kind = 'warning'
+              and m.delete_on = a.delete_on and m.status = 'rejected'))
+    into v_due, v_rejected
+    from app_private.inactivity_accounts a
+   where a.delete_on = v_this;
+
+  if v_due > 0 then
+    insert into app_private.inactivity_mail (kind, user_id, delete_on, payload)
+    values ('admin_summary', null, v_this,
+            jsonb_build_object('count', v_due, 'undeliverable', v_rejected))
+    on conflict do nothing;
+  end if;
+
+  perform app_private.inactivity_mail_flush();
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_monthly"("p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inactivity_purge"("p_now" timestamp with time zone DEFAULT "now"()) RETURNS integer
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_today date := (p_now at time zone 'America/Mexico_City')::date;
+  v_paused boolean := coalesce((select c.config_value = 'true' from public.private_app_config c
+                                 where c.config_key = 'inactivity_purge_paused'), false);
+  v_deleted integer := 0;
+  r record;
+begin
+  if v_paused then
+    insert into app_private.inactivity_purge_log (run_at, deleted, paused) values (p_now, 0, true)
+    on conflict (run_at) do update set deleted = 0, paused = true;
+    return 0;
+  end if;
+
+  for r in
+    select a.user_id
+      from app_private.inactivity_accounts a
+     where a.delete_on < v_today
+       and exists (select 1 from app_private.inactivity_mail m
+                    where m.user_id = a.user_id and m.kind = 'warning' and m.delete_on = a.delete_on
+                      and m.status in ('sent', 'rejected') and m.sent_at::date <= a.delete_on - 85)
+       and app_private.inactivity_last_activity(a.user_id) <= a.warned_at
+       and app_private.inactivity_delete_on(app_private.inactivity_last_activity(a.user_id)) <= a.delete_on
+       and not exists (select 1 from app_private.inactivity_exempt e where e.user_id = a.user_id)
+       and not exists (select 1 from public.user_roles x where x.user_id = a.user_id and x.is_founder)
+  loop
+    begin
+      -- The same path as delete_my_account: a legitimate bulk delete that
+      -- leaves no copy in the trash; film_stocks and labs keep the rows
+      -- without an author (ON DELETE SET NULL).
+      perform set_config('app.borrando_cuenta', 'si', true);
+      delete from auth.users where id = r.user_id;
+      perform set_config('app.borrando_cuenta', '', true);
+      v_deleted := v_deleted + 1;
+    exception when others then
+      raise warning 'inactivity_purge: % %', sqlstate, sqlerrm;
+    end;
+  end loop;
+
+  insert into app_private.inactivity_purge_log (run_at, deleted, paused) values (p_now, v_deleted, false)
+  on conflict (run_at) do update set deleted = excluded.deleted, paused = false;
+  return v_deleted;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inactivity_purge"("p_now" timestamp with time zone) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "app_private"."inbox_activate"("p_uid" "uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -7312,6 +7598,55 @@ CREATE TABLE IF NOT EXISTS "app_private"."identity_policy" (
 ALTER TABLE "app_private"."identity_policy" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "app_private"."inactivity_accounts" (
+    "user_id" "uuid" NOT NULL,
+    "delete_on" "date" NOT NULL,
+    "warned_at" timestamp with time zone NOT NULL,
+    "reminded_at" timestamp with time zone
+);
+
+
+ALTER TABLE "app_private"."inactivity_accounts" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "app_private"."inactivity_exempt" (
+    "user_id" "uuid" NOT NULL
+);
+
+
+ALTER TABLE "app_private"."inactivity_exempt" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "app_private"."inactivity_mail" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "kind" "text" NOT NULL,
+    "user_id" "uuid",
+    "delete_on" "date" NOT NULL,
+    "payload" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
+    "attempts" integer DEFAULT 0 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "claimed_at" timestamp with time zone,
+    "sent_at" timestamp with time zone,
+    CONSTRAINT "inactivity_mail_kind_check" CHECK (("kind" = ANY (ARRAY['warning'::"text", 'last_reminder'::"text", 'admin_summary'::"text"]))),
+    CONSTRAINT "inactivity_mail_owner" CHECK ((("kind" = 'admin_summary'::"text") = ("user_id" IS NULL))),
+    CONSTRAINT "inactivity_mail_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'sending'::"text", 'sent'::"text", 'rejected'::"text", 'error'::"text"])))
+);
+
+
+ALTER TABLE "app_private"."inactivity_mail" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "app_private"."inactivity_purge_log" (
+    "run_at" timestamp with time zone NOT NULL,
+    "deleted" integer NOT NULL,
+    "paused" boolean NOT NULL
+);
+
+
+ALTER TABLE "app_private"."inactivity_purge_log" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "app_private"."profile_identities" (
     "user_id" "uuid" NOT NULL,
     "username" "text",
@@ -8571,6 +8906,31 @@ ALTER TABLE ONLY "app_private"."identity_policy"
 
 
 
+ALTER TABLE ONLY "app_private"."inactivity_accounts"
+    ADD CONSTRAINT "inactivity_accounts_pkey" PRIMARY KEY ("user_id");
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_exempt"
+    ADD CONSTRAINT "inactivity_exempt_pkey" PRIMARY KEY ("user_id");
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_mail"
+    ADD CONSTRAINT "inactivity_mail_once" UNIQUE NULLS NOT DISTINCT ("kind", "user_id", "delete_on");
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_mail"
+    ADD CONSTRAINT "inactivity_mail_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_purge_log"
+    ADD CONSTRAINT "inactivity_purge_log_pkey" PRIMARY KEY ("run_at");
+
+
+
 ALTER TABLE ONLY "app_private"."profile_identities"
     ADD CONSTRAINT "profile_identities_pkey" PRIMARY KEY ("user_id");
 
@@ -9369,6 +9729,21 @@ ALTER TABLE ONLY "app_private"."feature_members"
 
 ALTER TABLE ONLY "app_private"."feature_members"
     ADD CONSTRAINT "feature_members_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_accounts"
+    ADD CONSTRAINT "inactivity_accounts_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_exempt"
+    ADD CONSTRAINT "inactivity_exempt_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "app_private"."inactivity_mail"
+    ADD CONSTRAINT "inactivity_mail_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
 
 
 
@@ -10404,6 +10779,42 @@ REVOKE ALL ON FUNCTION "app_private"."film_stocks_manufacturer"() FROM PUBLIC;
 
 
 REVOKE ALL ON FUNCTION "app_private"."film_unit_expired"("p_expiration" "jsonb", "p_declared_fresh" boolean, "p_on" "date") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_delete_on"("p_last" timestamp with time zone) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_eom"("p_now" timestamp with time zone, "p_months" integer) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_last_activity"("p_uid" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_mail_claim"("p_limit" integer) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_mail_complete"("p_id" "uuid", "p_status" "text") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_mail_due"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_mail_flush"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_monthly"("p_now" timestamp with time zone) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inactivity_purge"("p_now" timestamp with time zone) FROM PUBLIC;
 
 
 

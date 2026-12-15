@@ -18,10 +18,13 @@ begin
   assert not has_table_privilege('authenticated','app_private.username_claims','SELECT'), 'registry private';
   assert not has_function_privilege('anon','public.save_my_profile_edit(boolean,text,text,bigint,bigint,bigint,text,timestamptz)','EXECUTE'), 'anonymous writer denied';
   assert (select string_agg(jobname||' '||schedule||' '||command, ' | ' order by jobname) from cron.job where active)
-    = 'inbox_tick 7 * * * * select app_private.inbox_tick() | '
+    = 'inactivity_mail_retry 37 * * * * select app_private.inactivity_mail_flush() where app_private.inactivity_mail_due() | '
+      'inactivity_monthly 0 15 1 * * select app_private.inactivity_monthly() | '
+      'inactivity_purge 30 6 1 * * select app_private.inactivity_purge() | '
+      'inbox_tick 7 * * * * select app_private.inbox_tick() | '
       'profile_username_cleanup 0 * * * * select app_private.cleanup_username_holds(); | '
-      'trash_purge 17 9 * * * select app_private.purge_old_trash()', 'the same three schedules as production';
-  assert (select count(*) from cron.job)=3, 'no other scheduled job';
+      'trash_purge 17 9 * * * select app_private.purge_old_trash()', 'the same six schedules as production';
+  assert (select count(*) from cron.job)=6, 'no other scheduled job';
   assert to_regclass('analog_local.outbound_calls') is not null, 'outbound calls are recorded locally';
   assert current_setting('supautils.hint_roles') = '', 'local engine works around the supautils hint_roles crash';
   assert (select count(*) from net.http_request_queue)=0, 'nothing queued for the network';
