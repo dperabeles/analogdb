@@ -87,7 +87,9 @@ begin
     perform net.http_post(
       url := v_url,
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-inactivity-secret', v_secret),
-      body := '{}'::jsonb
+      body := '{}'::jsonb,
+      -- Stay connected while the function sends (its budget is 40 s).
+      timeout_milliseconds := 45000
     );
   exception when others then
     raise warning 'inactivity_mail_flush: % %', sqlstate, sqlerrm;
