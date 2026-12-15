@@ -48,7 +48,10 @@ Deno.test("the html is the Contacto v38 shell", () => {
   assertStringIncludes(html, "#E8E6DE"); // page colour
   assertStringIncludes(html, "#d94a2a"); // orange action and mark
   assertStringIncludes(html, "Instrument Sans");
-  assertStringIncludes(html, "prefers-color-scheme: dark");
+  // Light Contacto always (Diego, 15-dic): no dark variant, and clients that
+  // honour color-scheme are told not to darken it.
+  assert(!html.includes("prefers-color-scheme"), "no dark variant");
+  assertStringIncludes(html, '<meta name="color-scheme" content="light only">');
   assertStringIncludes(html, 'href="https://analog-archive.com"');
   assertStringIncludes(html, '<html lang="es">');
   assertStringIncludes(renderMail("warning", "en", due).html, '<html lang="en">');

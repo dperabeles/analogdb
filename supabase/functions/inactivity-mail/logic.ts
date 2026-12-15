@@ -1,9 +1,9 @@
 // The inactive-account emails (ANA-195), in Contacto v38: the same shell as
 // the access emails built by supabase/templates/build_auth_emails.py (dot
 // field, compact brand drawn with table cells, eyebrow, large title, muted
-// copy, numbered plate, orange action). Tables and inline styles; dark mode
-// and the narrow layout live in <style>, which Apple Mail and iOS Mail honour
-// and other clients ignore without breaking.
+// copy, numbered plate, orange action). Tables and inline styles; the narrow
+// layout lives in <style>. Always the light Contacto (Diego, 15-dic): no dark
+// variant, and «light only» asks the clients that honour it not to darken it.
 
 export type Kind = "warning" | "last_reminder" | "admin_summary";
 export type MailData = { deleteOn: string; monthsInactive: number; count?: number; undeliverable?: number };
@@ -23,15 +23,6 @@ const L = {
   accent: "#d94a2a",
   accentInk: "#080604",
   accentText: "#a82602",
-};
-const D = {
-  bg: "#14110d",
-  text: "#f3eadb",
-  muted: "#afa89d",
-  line: "#49443b",
-  lineSoft: "#332d25",
-  dot: "#625b50",
-  accentText: "#eb5b3b",
 };
 const FONT = "'Instrument Sans',-apple-system,'Helvetica Neue',Helvetica,Arial,sans-serif";
 
@@ -186,7 +177,6 @@ function mark(): string {
 
 function shell(c: Copy, lang: Lang): string {
   const dotsLight = `radial-gradient(circle,${L.dot} 1px,transparent 1.3px)`;
-  const dotsDark = `radial-gradient(circle,${D.dot} 1px,transparent 1.3px)`;
   // The title keeps its <br>; every other piece is plain text.
   const title = c.title.split("<br>").map(esc).join("<br>");
   const action = c.action
@@ -209,23 +199,14 @@ function shell(c: Copy, lang: Lang): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
 <title>${esc(c.subject)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  :root { color-scheme: light only; supported-color-schemes: light only; }
   body { margin:0; padding:0; }
   a { text-decoration:none; }
-  @media (prefers-color-scheme: dark) {
-    .page { background-color:${D.bg} !important; background-image:${dotsDark} !important; }
-    .bgc { background:${D.bg} !important; }
-    .tx { color:${D.text} !important; }
-    .mu { color:${D.muted} !important; }
-    .at { color:${D.accentText} !important; }
-    .ln { border-color:${D.line} !important; }
-    .ls { border-color:${D.lineSoft} !important; }
-  }
   @media (max-width: 480px) {
     .pad { padding:28px 18px 24px 18px !important; }
     .title { font-size:35px !important; }
