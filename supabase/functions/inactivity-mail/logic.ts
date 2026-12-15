@@ -107,13 +107,15 @@ function copyFor(kind: Kind, lang: Lang, data: MailData): Copy {
   if (kind === "admin_summary") {
     const count = data.count ?? 0;
     const undeliverable = data.undeliverable ?? 0;
+    const one = count === 1;
+    const cuentas = one ? "cuenta se borra" : "cuentas se borran";
     return {
-      subject: `Cuentas inactivas: ${count} se borran el ${fecha}`,
-      preheader: `${count} cuentas se borran el ${fecha}.`,
+      subject: `Cuentas inactivas: ${count} ${one ? "se borra" : "se borran"} el ${fecha}`,
+      preheader: `${count} ${cuentas} el ${fecha}.`,
       eyebrow: "Administración / Cuentas inactivas",
       title: count === 1 ? "1 cuenta<br>se borra." : `${count} cuentas<br>se borran.`,
       body:
-        `${count} cuentas se borran el ${fecha} si no inician sesión antes. Hoy recibieron su último recordatorio. Avisos que no se pudieron entregar: ${undeliverable}. Para pausar el borrado, pídelo antes de esa fecha.`,
+        `${count} ${cuentas} el ${fecha} si no ${one ? "inicia" : "inician"} sesión antes. Hoy ${one ? "recibió" : "recibieron"} su último recordatorio. Avisos que no se pudieron entregar: ${undeliverable}. Para pausar el borrado, pídelo antes de esa fecha.`,
       plateNumber: String(count).padStart(2, "0"),
       plateLine: fecha,
       plateNote: "Fecha de borrado.",
@@ -159,6 +161,20 @@ function copyFor(kind: Kind, lang: Lang, data: MailData): Copy {
   };
 }
 
+/**
+ * The light page colour, painted twice: as a colour and as a one-colour image.
+ * Outlook's dark mode repaints background colours but leaves images alone.
+ */
+const PAINT = `background-color:${L.bg};background-image:linear-gradient(${L.bg},${L.bg});`;
+
+/**
+ * Escaped text with a zero-width non-joiner between digits, so mail apps do not
+ * recognise the date and turn it into a calendar link.
+ */
+function noDetect(escaped: string): string {
+  return escaped.replace(/(\d)(?=\d)/g, "$1&zwnj;");
+}
+
 function esc(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -167,7 +183,7 @@ function esc(s: string): string {
 /** The film-strip mark: an orange frame with two rows of perforations. */
 function mark(): string {
   const hole =
-    `<td class="bgc" width="4" height="4" style="width:4px;height:4px;background:${L.bg};font-size:0;line-height:0;">&nbsp;</td>`;
+    `<td class="bgc" width="4" height="4" style="width:4px;height:4px;${PAINT}font-size:0;line-height:0;">&nbsp;</td>`;
   const gap = '<td width="4" height="4" style="font-size:0;line-height:0;">&nbsp;</td>';
   const side = '<td width="3" style="width:3px;font-size:0;line-height:0;">&nbsp;</td>';
   const middle = '<td width="16" style="width:16px;font-size:0;line-height:0;">&nbsp;</td>';
@@ -198,8 +214,8 @@ function shell(c: Copy, lang: Lang): string {
 
   <!-- the same link, written out -->
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:22px 0 0 0;">
-    <tr><td class="bgc mu" style="background:${L.bg};font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.muted};">${esc(c.fallback ?? "")}</td></tr>
-    <tr><td class="bgc" style="background:${L.bg};padding-top:4px;font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;word-break:break-all;"><a class="at" href="${SITE}" style="color:${L.accentText};text-decoration:none;">${SITE}</a></td></tr>
+    <tr><td class="bgc mu" style="${PAINT}font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.muted};">${esc(c.fallback ?? "")}</td></tr>
+    <tr><td class="bgc" style="${PAINT}padding-top:4px;font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;word-break:break-all;"><a class="at" href="${SITE}" style="color:${L.accentText};text-decoration:none;">${SITE}</a></td></tr>
   </table>`
     : "";
   return `<!doctype html>
@@ -209,12 +225,17 @@ function shell(c: Copy, lang: Lang): string {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light only">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
 <title>${esc(c.subject)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { color-scheme: light only; supported-color-schemes: light only; }
   body { margin:0; padding:0; }
   a { text-decoration:none; }
+  a[x-apple-data-detectors] { color:inherit !important; text-decoration:none !important; font-size:inherit !important; font-family:inherit !important; font-weight:inherit !important; line-height:inherit !important; }
+  [data-ogsb] .page, [data-ogsb] .bgc { background-color:${L.bg} !important; }
+  [data-ogsc] .tx { color:${L.text} !important; }
+  [data-ogsc] .mu { color:${L.muted} !important; }
   @media (max-width: 480px) {
     .pad { padding:28px 18px 24px 18px !important; }
     .title { font-size:35px !important; }
@@ -222,9 +243,9 @@ function shell(c: Copy, lang: Lang): string {
   }
 </style>
 </head>
-<body class="page" style="margin:0;padding:0;background-color:${L.bg};background-image:${dotsLight};background-size:17px 17px;">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${L.bg};">${esc(c.preheader)}</div>
-<table role="presentation" class="page" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:${L.bg};background-image:${dotsLight};background-size:17px 17px;">
+<body class="page" style="margin:0;padding:0;background-color:${L.bg};background-image:${dotsLight},linear-gradient(${L.bg},${L.bg});background-size:17px 17px,auto;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${L.bg};">${noDetect(esc(c.preheader))}</div>
+<table role="presentation" class="page" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:${L.bg};background-image:${dotsLight},linear-gradient(${L.bg},${L.bg});background-size:17px 17px,auto;">
 <tr><td align="center">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:480px;">
 <tr><td class="pad" style="padding:36px 34px 28px 34px;font-family:${FONT};">
@@ -232,8 +253,8 @@ function shell(c: Copy, lang: Lang): string {
   <!-- brand: mark and wordmark on the page colour, so the dots stop around them -->
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 30px 0;">
     <tr>
-      <td class="bgc" valign="middle" style="background:${L.bg};padding:5px;">${mark()}</td>
-      <td class="bgc" valign="middle" style="background:${L.bg};padding:5px 7px;">
+      <td class="bgc" valign="middle" style="${PAINT}padding:5px;">${mark()}</td>
+      <td class="bgc" valign="middle" style="${PAINT}padding:5px 7px;">
         <div class="tx" style="font-family:${FONT};font-size:29px;line-height:26px;font-weight:600;letter-spacing:-0.07em;color:${L.text};">analog<br>archive</div>
       </td>
     </tr>
@@ -241,14 +262,14 @@ function shell(c: Copy, lang: Lang): string {
 
   <!-- eyebrow -->
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td class="bgc mu" style="background:${L.bg};font-family:${FONT};font-size:10.5px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${L.muted};">${esc(c.eyebrow)}</td>
+    <td class="bgc mu" style="${PAINT}font-family:${FONT};font-size:10.5px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${L.muted};">${esc(c.eyebrow)}</td>
   </tr></table>
 
   <!-- title -->
   <h1 class="title tx" style="margin:13px 0 0 0;font-family:${FONT};font-size:39px;line-height:1.04;font-weight:500;letter-spacing:-0.055em;color:${L.text};">${title}</h1>
 
   <!-- copy -->
-  <p class="copy mu" style="margin:18px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;font-weight:500;color:${L.muted};">${esc(c.body)}</p>
+  <p class="copy mu" style="margin:18px 0 0 0;font-family:${FONT};font-size:14px;line-height:1.5;font-weight:500;color:${L.muted};">${noDetect(esc(c.body))}</p>
 
   <!-- registration plate: the number, the date and the one thing to know -->
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:22px 0 0 0;">
@@ -256,9 +277,9 @@ function shell(c: Copy, lang: Lang): string {
     <tr><td>
       <table role="presentation" class="ln" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-top:1px solid ${L.line};border-bottom:1px solid ${L.line};">
         <tr>
-          <td class="bgc tx" width="48" valign="middle" style="width:48px;background:${L.bg};padding:18px 0 18px 16px;font-family:${FONT};font-size:40px;line-height:40px;font-weight:400;letter-spacing:-0.06em;color:${L.text};">${esc(c.plateNumber)}</td>
-          <td class="bgc" valign="middle" style="background:${L.bg};padding:18px 16px 18px 16px;">
-            <div class="tx" style="font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.text};">${esc(c.plateLine)}</div>
+          <td class="bgc tx" width="48" valign="middle" style="width:48px;${PAINT}padding:18px 0 18px 16px;font-family:${FONT};font-size:40px;line-height:40px;font-weight:400;letter-spacing:-0.06em;color:${L.text};">${esc(c.plateNumber)}</td>
+          <td class="bgc" valign="middle" style="${PAINT}padding:18px 16px 18px 16px;">
+            <div class="tx" style="font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.text};">${noDetect(esc(c.plateLine))}</div>
             <div class="mu" style="margin-top:3px;font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.muted};">${esc(c.plateNote)}</div>
           </td>
         </tr>
@@ -270,8 +291,8 @@ ${action}
 
   <!-- footer -->
   <table role="presentation" class="ls" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:28px 0 0 0;border-top:1px solid ${L.lineSoft};">
-    <tr><td class="bgc mu" style="background:${L.bg};padding:16px 0 0 0;font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.muted};">${esc(c.footer)}</td></tr>
-    <tr><td class="bgc mu" style="background:${L.bg};padding:14px 0 0 0;font-family:${FONT};font-size:10.5px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${L.muted};"><a class="mu" href="${SITE}" style="color:${L.muted};text-decoration:none;">analog-archive.com &#8599;</a></td></tr>
+    <tr><td class="bgc mu" style="${PAINT}padding:16px 0 0 0;font-family:${FONT};font-size:12px;line-height:1.5;font-weight:500;color:${L.muted};">${esc(c.footer)}</td></tr>
+    <tr><td class="bgc mu" style="${PAINT}padding:14px 0 0 0;font-family:${FONT};font-size:10.5px;line-height:14px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${L.muted};"><a class="mu" href="${SITE}" style="color:${L.muted};text-decoration:none;">analog-archive.com &#8599;</a></td></tr>
   </table>
 
 </td></tr>
