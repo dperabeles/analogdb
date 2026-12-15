@@ -73,6 +73,14 @@ export function classifyResend(
   return "error";
 }
 
+/**
+ * INACTIVITY_RESEND_API_KEY if set (a sending-only key of the Resend account
+ * where analog-archive.com is verified), else the shared RESEND_API_KEY.
+ */
+export function resendKeyFrom(own: string | undefined, shared: string | undefined): string | undefined {
+  return own?.trim() ? own : shared?.trim() ? shared : undefined;
+}
+
 const DEFAULT_FROM = "Analog Archive <hello@analog-archive.com>";
 
 /** RESEND_FROM_EMAIL if set; otherwise our verified domain (never Resend's test sender). */
