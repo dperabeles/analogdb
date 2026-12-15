@@ -22,7 +22,7 @@ Deno.test("warning body carries the approved copy", () => {
   const body =
     "Tu cuenta lleva 21 meses sin actividad. Si no inicias sesión antes del 30 de abril de 2028, la borraremos junto con tus rollos, fotogramas y equipo, como dice nuestro aviso de privacidad. Para conservarla basta con iniciar sesión en la app o en analog-archive.com. No hace falta responder este correo.";
   assertStringIncludes(m.text, body);
-  assertStringIncludes(m.html, body);
+  assertStringIncludes(m.html.replaceAll("&zwnj;", ""), body);
 });
 
 Deno.test("last reminder in both languages", () => {
@@ -102,4 +102,40 @@ Deno.test("the function's own Resend key wins over the shared one", () => {
   assertEquals(resendKeyFrom(undefined, "compartida"), "compartida");
   assertEquals(resendKeyFrom("", "compartida"), "compartida");
   assertEquals(resendKeyFrom(undefined, undefined), undefined);
+});
+
+Deno.test("summary for one account is singular", () => {
+  const m = renderMail("admin_summary", "es", { ...due, count: 1, undeliverable: 0 });
+  assertEquals(m.subject, "Cuentas inactivas: 1 se borra el 30 de abril de 2028");
+  assertStringIncludes(
+    m.text,
+    "1 cuenta se borra el 30 de abril de 2028 si no inicia sesión antes. Hoy recibió su último recordatorio.",
+  );
+});
+
+Deno.test("summary for several accounts stays plural", () => {
+  const m = renderMail("admin_summary", "es", { ...due, count: 3, undeliverable: 0 });
+  assertEquals(m.subject, "Cuentas inactivas: 3 se borran el 30 de abril de 2028");
+  assertStringIncludes(
+    m.text,
+    "3 cuentas se borran el 30 de abril de 2028 si no inician sesión antes. Hoy recibieron su último recordatorio.",
+  );
+});
+
+Deno.test("dates in the HTML are not turned into calendar links", () => {
+  for (const kind of ["warning", "last_reminder", "admin_summary"] as const) {
+    const m = renderMail(kind, "es", { ...due, count: 2, undeliverable: 0 });
+    // Only the hidden <title> keeps the date unbroken.
+    assertEquals(m.html.split("30 de abril de 2028").length - 1, 1, kind);
+    assertStringIncludes(m.html, 'name="format-detection"');
+    assertStringIncludes(m.html, "x-apple-data-detectors");
+    // Plain text stays plain.
+    assertStringIncludes(m.text, "30 de abril de 2028");
+  }
+});
+
+Deno.test("the light page colour is also painted as an image so Outlook keeps it", () => {
+  const html = renderMail("warning", "es", due).html;
+  assertStringIncludes(html, "linear-gradient(#E8E6DE,#E8E6DE)");
+  assertStringIncludes(html, "[data-ogsb]");
 });
