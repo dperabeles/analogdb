@@ -7,7 +7,7 @@
 // reports back with inactivity_mail_complete. It reaches the database through
 // the internal connection string Supabase gives every function.
 import postgres from "npm:postgres@3.4.5";
-import { classifyResend, type Kind, renderMail, safeEqual, senderFrom } from "./logic.ts";
+import { classifyResend, type Kind, renderMail, resendKeyFrom, safeEqual, senderFrom } from "./logic.ts";
 
 const BATCH = 50;
 const BUDGET_MS = 40_000;
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     return json(401, { error: "unauthorized" });
   }
   const dbUrl = Deno.env.get("SUPABASE_DB_URL");
-  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const resendKey = resendKeyFrom(Deno.env.get("INACTIVITY_RESEND_API_KEY"), Deno.env.get("RESEND_API_KEY"));
   const from = senderFrom(Deno.env.get("RESEND_FROM_EMAIL"));
   const admin = Deno.env.get("ADMIN_NOTIFICATION_EMAIL");
   if (!dbUrl || !resendKey) return json(500, { error: "not_configured" });

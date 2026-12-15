@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.13";
-import { classifyResend, formatDate, renderMail, senderFrom } from "./logic.ts";
+import { classifyResend, formatDate, renderMail, resendKeyFrom, senderFrom } from "./logic.ts";
 
 const due = { deleteOn: "2028-04-30", monthsInactive: 21 };
 
@@ -95,4 +95,11 @@ Deno.test("never «película», never an emoji", () => {
       assert(!/\p{Extended_Pictographic}/u.test(all), `${kind} ${locale} emoji`);
     }
   }
+});
+
+Deno.test("the function's own Resend key wins over the shared one", () => {
+  assertEquals(resendKeyFrom("propia", "compartida"), "propia");
+  assertEquals(resendKeyFrom(undefined, "compartida"), "compartida");
+  assertEquals(resendKeyFrom("", "compartida"), "compartida");
+  assertEquals(resendKeyFrom(undefined, undefined), undefined);
 });
