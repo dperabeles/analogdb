@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-11.
+-- Structure of production (public + app_private) captured 2026-12-15.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -1219,6 +1219,26 @@ $$;
 ALTER FUNCTION "app_private"."inbox_eval_gaps"("p_uid" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."inbox_eval_username"("p_uid" "uuid", "p_now" timestamp with time zone) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if app_private.inbox_has_username(p_uid) then
+    return;
+  end if;
+  -- One per account: the identity index stops a second one, and a deleted
+  -- one keeps its row, so it is not born again.
+  insert into public.inbox_notices (owner_user_id, kind, detected_at, shown_at, rang_at)
+  values (p_uid, 'choose_username', p_now, p_now, p_now)
+  on conflict do nothing;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inbox_eval_username"("p_uid" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "app_private"."inbox_evaluate"("p_uid" "uuid", "p_now" timestamp with time zone DEFAULT "now"()) RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -1231,6 +1251,7 @@ begin
   perform app_private.inbox_eval_gaps(p_uid, p_now);
   perform app_private.inbox_eval_backlog(p_uid, p_now);
   perform app_private.inbox_eval_develop(p_uid, p_now);
+  perform app_private.inbox_eval_username(p_uid, p_now);
   perform app_private.inbox_resolve(p_uid, p_now);
   perform app_private.inbox_cleanup(p_uid, p_now);
   update public.inbox_accounts
@@ -1242,6 +1263,18 @@ $$;
 
 
 ALTER FUNCTION "app_private"."inbox_evaluate"("p_uid" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inbox_has_username"("p_uid" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select exists (select 1 from app_private.profile_identities i
+                 where i.user_id = p_uid and i.username is not null);
+$$;
+
+
+ALTER FUNCTION "app_private"."inbox_has_username"("p_uid" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."inbox_local_date"("p_uid" "uuid", "p_at" timestamp with time zone) RETURNS "date"
@@ -1368,6 +1401,11 @@ begin
    where n.owner_user_id = p_uid and n.kind = 'develop_reminder' and n.resolved_at is null
      and (not app_private.inbox_reminders_on(p_uid)
           or not exists (select 1 from app_private.inbox_develop_waiting(p_uid, p_now)));
+
+  update public.inbox_notices n
+     set resolved_at = p_now
+   where n.owner_user_id = p_uid and n.kind = 'choose_username' and n.resolved_at is null
+     and app_private.inbox_has_username(p_uid);
 end;
 $$;
 
@@ -1484,6 +1522,24 @@ $$;
 
 
 ALTER FUNCTION "app_private"."inbox_unread"("p_uid" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."inbox_username_chosen"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  if new.username is not null then
+    update public.inbox_notices n
+       set resolved_at = now()
+     where n.owner_user_id = new.user_id and n.kind = 'choose_username' and n.resolved_at is null;
+  end if;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."inbox_username_chosen"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."inbox_zone"("p_uid" "uuid") RETURNS "text"
@@ -7983,12 +8039,12 @@ CREATE TABLE IF NOT EXISTS "public"."inbox_notices" (
     "first_opened_at" timestamp with time zone,
     "resolved_at" timestamp with time zone,
     "dismissed_at" timestamp with time zone,
-    CONSTRAINT "inbox_notices_kind_check" CHECK (("kind" = ANY (ARRAY['develop_reminder'::"text", 'missing_camera'::"text", 'missing_lens'::"text", 'missing_lab'::"text", 'camera_lens_question'::"text", 'backlog_incomplete'::"text", 'policy_change'::"text"]))),
+    CONSTRAINT "inbox_notices_kind_check" CHECK (("kind" = ANY (ARRAY['develop_reminder'::"text", 'missing_camera'::"text", 'missing_lens'::"text", 'missing_lab'::"text", 'camera_lens_question'::"text", 'backlog_incomplete'::"text", 'policy_change'::"text", 'choose_username'::"text"]))),
     CONSTRAINT "inbox_notices_subject" CHECK (
 CASE
     WHEN ("kind" = 'camera_lens_question'::"text") THEN (("roll_id" IS NULL) AND ("camera_id" IS NOT NULL) AND ("policy_id" IS NULL))
     WHEN ("kind" = 'policy_change'::"text") THEN (("roll_id" IS NULL) AND ("camera_id" IS NULL) AND ("policy_id" IS NOT NULL))
-    WHEN ("kind" = ANY (ARRAY['develop_reminder'::"text", 'backlog_incomplete'::"text"])) THEN (("roll_id" IS NULL) AND ("camera_id" IS NULL) AND ("policy_id" IS NULL))
+    WHEN ("kind" = ANY (ARRAY['develop_reminder'::"text", 'backlog_incomplete'::"text", 'choose_username'::"text"])) THEN (("roll_id" IS NULL) AND ("camera_id" IS NULL) AND ("policy_id" IS NULL))
     ELSE (("roll_id" IS NOT NULL) AND ("camera_id" IS NULL) AND ("policy_id" IS NULL))
 END)
 );
@@ -9065,6 +9121,10 @@ CREATE CONSTRAINT TRIGGER "claim_matches_identity" AFTER INSERT OR DELETE OR UPD
 
 
 CREATE CONSTRAINT TRIGGER "identity_matches_claim" AFTER INSERT OR DELETE OR UPDATE ON "app_private"."profile_identities" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "app_private"."check_identity_links"();
+
+
+
+CREATE OR REPLACE TRIGGER "inbox_username_chosen" AFTER INSERT OR UPDATE OF "username" ON "app_private"."profile_identities" FOR EACH ROW EXECUTE FUNCTION "app_private"."inbox_username_chosen"();
 
 
 
@@ -10383,7 +10443,15 @@ REVOKE ALL ON FUNCTION "app_private"."inbox_eval_gaps"("p_uid" "uuid", "p_now" t
 
 
 
+REVOKE ALL ON FUNCTION "app_private"."inbox_eval_username"("p_uid" "uuid", "p_now" timestamp with time zone) FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "app_private"."inbox_evaluate"("p_uid" "uuid", "p_now" timestamp with time zone) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inbox_has_username"("p_uid" "uuid") FROM PUBLIC;
 
 
 
@@ -10416,6 +10484,10 @@ REVOKE ALL ON FUNCTION "app_private"."inbox_tick"("p_now" timestamp with time zo
 
 
 REVOKE ALL ON FUNCTION "app_private"."inbox_unread"("p_uid" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."inbox_username_chosen"() FROM PUBLIC;
 
 
 
