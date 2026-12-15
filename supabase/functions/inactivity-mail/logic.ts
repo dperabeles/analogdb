@@ -65,11 +65,28 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** Resend answered with this HTTP status (0 = no answer). */
-export function classifyResend(status: number): "sent" | "rejected" | "error" {
+/**
+ * What Resend's answer means for the row (status 0 = no answer). «rejected»
+ * counts as delivered for the deletion (a bad address must not keep an
+ * account forever), so it is only Resend refusing the recipient's address.
+ * Anything else that failed — a wrong or rotated key, an unverified domain,
+ * a bad request, rate limits — is ours: «error», retried, and a warning that
+ * never leaves restarts the ~90 days.
+ */
+export function classifyResend(
+  status: number,
+  body: { name?: string; message?: string } | null,
+): "sent" | "rejected" | "error" {
   if (status >= 200 && status < 300) return "sent";
-  if (status === 429 || status >= 500 || status < 200) return "error";
-  return "rejected";
+  if (status === 422 && /`to`/.test(body?.message ?? "")) return "rejected";
+  return "error";
+}
+
+const DEFAULT_FROM = "Analog Archive <hello@analog-archive.com>";
+
+/** RESEND_FROM_EMAIL if set; otherwise our verified domain (never Resend's test sender). */
+export function senderFrom(configured: string | undefined): string {
+  return configured?.trim() ? configured : DEFAULT_FROM;
 }
 
 type Copy = {

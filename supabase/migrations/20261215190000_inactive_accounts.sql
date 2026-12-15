@@ -128,11 +128,13 @@ begin
   on conflict do nothing;
 
   -- 3. A warning that never left, or left too late (less than ~85 days
-  --    before its date): drop it and start the ~90 days again.
+  --    before its date): drop it and start the ~90 days again. A warning
+  --    already dated this month's v_two is this month's: a second run the same
+  --    day leaves it alone.
   with again as (
     update app_private.inactivity_accounts a
        set delete_on = v_two, warned_at = p_now, reminded_at = null
-     where a.warned_at < p_now
+     where a.delete_on < v_two
        and not exists (select 1 from app_private.inactivity_mail m
                         where m.user_id = a.user_id and m.kind = 'warning'
                           and m.delete_on = a.delete_on and m.status in ('sent', 'rejected')
@@ -225,6 +227,17 @@ begin
 end;
 $$;
 
+-- Something the function should try now: pending, an error with attempts
+-- left, or a send that died midway.
+create function app_private.inactivity_mail_due() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from app_private.inactivity_mail m
+     where m.status = 'pending'
+        or (m.status = 'error' and m.attempts < 5)
+        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes'));
+$$;
+
 -- inactivity-mail claims what it will send. A row stuck in «sending» for ten
 -- minutes (the function died) is claimed again; errors get five attempts.
 create function app_private.inactivity_mail_claim(p_limit integer default 50)
@@ -238,7 +251,7 @@ begin
      where m.status = 'pending'
         or (m.status = 'error' and m.attempts < 5)
         or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes')
-     order by m.created_at
+     order by m.attempts, m.created_at
      limit p_limit
      for update skip locked
   ), claimed as (
@@ -280,6 +293,7 @@ revoke all on function app_private.inactivity_last_activity(uuid),
                        app_private.inactivity_mail_flush(),
                        app_private.inactivity_monthly(timestamptz),
                        app_private.inactivity_purge(timestamptz),
+                       app_private.inactivity_mail_due(),
                        app_private.inactivity_mail_claim(integer),
                        app_private.inactivity_mail_complete(uuid, text)
   from public, anon, authenticated;
@@ -288,3 +302,7 @@ revoke all on function app_private.inactivity_last_activity(uuid),
 -- notices at 09:00. Mexico City has no daylight saving time.
 select cron.schedule('inactivity_purge', '30 6 1 * *', 'select app_private.inactivity_purge()');
 select cron.schedule('inactivity_monthly', '0 15 1 * *', 'select app_private.inactivity_monthly()');
+-- What did not leave (Resend busy, the function cut short) is retried every
+-- hour, so the last reminder goes out before the end of the month.
+select cron.schedule('inactivity_mail_retry', '37 * * * *',
+  'select app_private.inactivity_mail_flush() where app_private.inactivity_mail_due()');

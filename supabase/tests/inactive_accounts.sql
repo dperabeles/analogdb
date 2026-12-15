@@ -97,6 +97,14 @@ begin
   -- one_warning_only
   perform app_private.inactivity_monthly(feb);
   assert pg_temp.correos(a, 'warning') = 1, 'one_warning_only';
+  -- rerun_same_day_keeps_warnings: run again two hours later (the flush had
+  -- failed and someone re-ran it). The unsent warnings must survive as they are.
+  perform app_private.inactivity_monthly(feb + interval '2 hours');
+  assert exists (select 1 from app_private.inactivity_mail where user_id = a and kind = 'warning'
+                 and delete_on = '2028-04-30' and status = 'pending'), 'rerun_same_day_keeps_warnings: still queued';
+  assert (pg_temp.fila(a)).delete_on = '2028-04-30', 'rerun_same_day_keeps_warnings: same date';
+  -- mail_due: there is something to send, so the hourly tick wakes the function.
+  assert app_private.inactivity_mail_due(), 'mail_due: pending rows';
 
   -- The warnings leave, except pend's (the function was down) and rej's (refused).
   perform pg_temp.salio(a, 'sent', feb);
@@ -207,6 +215,15 @@ begin
   assert exists (select 1 from auth.users where id = fnd), 'exempt_and_founder: founder kept';
   assert n = 3, 'the purge returns how many it deleted';
   assert (select deleted from app_private.inactivity_purge_log where run_at = purga) = 3, 'the count is logged';
+
+  -- mail_due: nothing left once everything left or ran out of attempts.
+  update app_private.inactivity_mail set status = 'sent', sent_at = purga where status not in ('sent', 'rejected');
+  assert not app_private.inactivity_mail_due(), 'mail_due: nothing left';
+  update app_private.inactivity_mail set status = 'error', attempts = 5
+   where id = (select id from app_private.inactivity_mail where user_id = pend limit 1);
+  assert not app_private.inactivity_mail_due(), 'mail_due: out of attempts';
+  update app_private.inactivity_mail set attempts = 4 where user_id = pend and status = 'error';
+  assert app_private.inactivity_mail_due(), 'mail_due: an error with attempts left';
 
   -- no_ids_in_log
   assert (select array_agg(column_name::text order by column_name) from information_schema.columns

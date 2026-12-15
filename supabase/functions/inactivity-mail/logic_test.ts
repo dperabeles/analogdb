@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.13";
-import { classifyResend, formatDate, renderMail } from "./logic.ts";
+import { classifyResend, formatDate, renderMail, senderFrom } from "./logic.ts";
 
 const due = { deleteOn: "2028-04-30", monthsInactive: 21 };
 
@@ -60,11 +60,27 @@ Deno.test("dates", () => {
 });
 
 Deno.test("resend statuses", () => {
-  assertEquals(classifyResend(200), "sent");
-  assertEquals(classifyResend(422), "rejected");
-  assertEquals(classifyResend(429), "error");
-  assertEquals(classifyResend(503), "error");
-  assertEquals(classifyResend(0), "error");
+  assertEquals(classifyResend(200, null), "sent");
+  assertEquals(classifyResend(429, null), "error");
+  assertEquals(classifyResend(503, null), "error");
+  assertEquals(classifyResend(0, null), "error");
+});
+
+Deno.test("only a refused address is rejected; our own failures are retried", () => {
+  // A rejected warning counts as delivered for the deletion, so a wrong key,
+  // an unverified domain or a bad request must never land here.
+  assertEquals(classifyResend(422, { name: "validation_error", message: "Invalid `to` field. The email address needs to follow the `email@example.com` format." }), "rejected");
+  assertEquals(classifyResend(422, { name: "validation_error", message: "Invalid `from` field." }), "error");
+  assertEquals(classifyResend(401, { name: "missing_api_key", message: "Missing API key in the authorization header." }), "error");
+  assertEquals(classifyResend(403, { name: "validation_error", message: "The analog-archive.com domain is not verified." }), "error");
+  assertEquals(classifyResend(400, null), "error");
+  assertEquals(classifyResend(422, null), "error");
+});
+
+Deno.test("the sender is our verified domain unless configured", () => {
+  assertEquals(senderFrom(undefined), "Analog Archive <hello@analog-archive.com>");
+  assertEquals(senderFrom(""), "Analog Archive <hello@analog-archive.com>");
+  assertEquals(senderFrom("Analog Archive <cuentas@analog-archive.com>"), "Analog Archive <cuentas@analog-archive.com>");
 });
 
 Deno.test("never «película», never an emoji", () => {
