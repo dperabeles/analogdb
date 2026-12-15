@@ -1,6 +1,6 @@
 # Aviso de Privacidad — Analog Archive
 
-**Última actualización:** 5 de diciembre de 2026 · en vigor desde el 5 de diciembre de 2026
+**Última actualización:** 15 de diciembre de 2026 · en vigor desde el 15 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -119,7 +119,7 @@ Todos estos proveedores tienen **Data Processing Agreements (DPAs)** con Standar
 
 - **Cuenta activa:** mientras tu cuenta exista
 - **Cuenta eliminada por el usuario:** purgada del sistema en un máximo de **30 días**. Aportes a catálogos compartidos (`film_stocks`, `labs`) se **anonimizan** pero permanecen disponibles para otros usuarios.
-- **Cuenta inactiva por más de 24 meses:** te enviamos un aviso por correo. Si en los 90 días siguientes no inicias sesión en la app o en la web, la cuenta se marca como inactiva y se purga en los siguientes 30 días. Con iniciar sesión basta; no hace falta responder el correo, y el plazo vuelve a empezar.
+- **Cuenta inactiva por 24 meses:** unos 90 días antes de que tu cuenta cumpla 24 meses sin actividad te enviamos un aviso por correo con la fecha en que se borrará, y otro al inicio de ese mes como último recordatorio. Si no inicias sesión en la app o en la web antes de esa fecha, la cuenta se borra al final del mes en que cumple los 24 meses, igual que si la eliminaras tú. Con iniciar sesión basta; no hace falta responder el correo, y el plazo vuelve a empezar.
 - **Copia de lo que borras:** cuando borras un rollo, una cámara, un lente u otro registro, guardamos una copia por **30 días** para poder recuperarlo si fue un error. Solo un administrador puede verla, y se borra de inmediato si eliminas tu cuenta.
 - **Logs de autenticación:** 30 días máximo
 - **Reportes de Sentry:** 90 días máximo
