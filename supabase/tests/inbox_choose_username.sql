@@ -4,7 +4,7 @@
 -- account's. Run after inbox_helpers.sql, inside BEGIN / ROLLBACK.
 
 -- An older account: signed up when the username was not required.
-create function pg_temp.sin_nombre(p_tag text) returns uuid language plpgsql as $$
+create function pg_temp.sin_nombre(p_tag text, p_inbox boolean default true) returns uuid language plpgsql as $$
 declare v uuid := gen_random_uuid(); was boolean;
 begin
   select require_username_for_signup into was from app_private.identity_policy where singleton;
@@ -14,7 +14,9 @@ begin
   values (v, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
           p_tag || '@buzon.invalid', '{}'::jsonb, '{}'::jsonb, now(), now(), now());
   update app_private.identity_policy set require_username_for_signup = was where singleton;
-  insert into public.inbox_accounts (user_id, activated_at) values (v, now() - interval '10 days');
+  if p_inbox then
+    insert into public.inbox_accounts (user_id, activated_at) values (v, now() - interval '10 days');
+  end if;
   return v;
 end $$;
 
@@ -48,6 +50,8 @@ declare
   b uuid := pg_temp.sin_nombre('cu_b');
   c uuid := pg_temp.sin_nombre('cu_c');
   n uuid := pg_temp.buzon_user('cu_n');
+  d uuid := pg_temp.sin_nombre('cu_d');
+  x uuid := pg_temp.sin_nombre('cu_x', false);
   v integer;
   p jsonb;
 begin
@@ -60,6 +64,9 @@ begin
   assert (pg_temp.aviso(a)).shown_at is not null, 'born: shown';
   assert (pg_temp.aviso(a)).read_at is null and (pg_temp.aviso(a)).resolved_at is null, 'born: open';
   assert pg_temp.avisos(n) = 0, 'with a name: none';
+  -- an account that never opened the inbox is not evaluated.
+  perform app_private.inbox_evaluate(x, now());
+  assert pg_temp.avisos(x) = 0, 'no inbox: none';
   assert app_private.inbox_unread(a) = 1, 'born: counts as unread, got ' || app_private.inbox_unread(a);
 
   -- no push: the outbox only carries reminders and policy changes.
@@ -82,8 +89,13 @@ begin
   perform app_private.inbox_evaluate(b, now());
   perform pg_temp.como(b);
   p := public.inbox_list();
+  -- control: B does see its own, so a zero for A means hidden, not unreadable.
+  assert (select count(*) from public.inbox_notices where owner_user_id = b) = 1, 'isolation: B sees its own';
   assert (select count(*) from public.inbox_notices where owner_user_id = a) = 0, 'isolation: rls hides A';
   perform pg_temp.yo();
+  assert exists (select 1 from jsonb_array_elements(p -> 'notices') e
+                 where e ->> 'id' = (pg_temp.aviso(b)).id::text and not (e ->> 'resolved')::boolean),
+    'isolation: payload has B''s own';
   assert not exists (select 1 from jsonb_array_elements(p -> 'notices') e
                      where e ->> 'id' = (pg_temp.aviso(a)).id::text), 'isolation: payload';
 
@@ -97,11 +109,17 @@ begin
 
   -- inbox_resolve also closes one whose name arrived some other way.
   perform app_private.inbox_evaluate(c, now());
-  update public.inbox_notices set resolved_at = null where id = (pg_temp.aviso(c)).id;
   perform pg_temp.elige(c, 'cu_otro');
   update public.inbox_notices set resolved_at = null where id = (pg_temp.aviso(c)).id;
   perform app_private.inbox_resolve(c, now());
   assert (pg_temp.aviso(c)).resolved_at is not null, 'resolve: closes it';
+
+  -- the update path: an identity row whose name is still empty.
+  insert into app_private.profile_identities (user_id, username) values (d, null);
+  perform app_private.inbox_evaluate(d, now());
+  assert pg_temp.avisos(d) = 1, 'empty row: born';
+  perform pg_temp.elige(d, 'cu_vacio');
+  assert (pg_temp.aviso(d)).resolved_at is not null, 'empty row: resolved on update';
 
   -- deleted stays deleted: read, then deleted, it does not come back.
   perform pg_temp.como(b);
@@ -112,10 +130,15 @@ begin
   perform app_private.inbox_evaluate(b, now() + interval '3 days');
   assert pg_temp.avisos(b) = 1, 'dismiss: no second notice';
   assert (pg_temp.aviso(b)).dismissed_at is not null, 'dismiss: still deleted';
+  -- unresolved, its row is kept past 90 days: that is what stops a rebirth.
+  perform app_private.inbox_evaluate(b, now() + interval '100 days');
+  assert pg_temp.avisos(b) = 1 and (pg_temp.aviso(b)).dismissed_at is not null, 'dismiss: kept after 90 days';
 
   -- cleanup: a resolved one goes after 90 days, and is not born again.
   perform app_private.inbox_evaluate(a, now() + interval '91 days');
   assert pg_temp.avisos(a) = 0, 'cleanup: gone after 90 days';
+  perform app_private.inbox_evaluate(a, now() + interval '92 days');
+  assert pg_temp.avisos(a) = 0, 'cleanup: not born again';
 
   raise exception 'RESULTADO: OK';
 end $$;

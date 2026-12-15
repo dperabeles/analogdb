@@ -3,6 +3,10 @@
 -- resolved the moment the name is saved, and a deleted one does not come
 -- back. No push: push_enqueue only sends develop_reminder and policy_change.
 
+-- Swapping the checks locks the table: give up instead of queueing every
+-- inbox read behind a long evaluation.
+set local lock_timeout = '5s';
+
 alter table public.inbox_notices drop constraint inbox_notices_kind_check;
 alter table public.inbox_notices add constraint inbox_notices_kind_check
   check (kind = any (array['develop_reminder', 'missing_camera', 'missing_lens', 'missing_lab',
