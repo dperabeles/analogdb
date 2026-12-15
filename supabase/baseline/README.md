@@ -48,7 +48,7 @@ node tools/database/rebuild-local.mjs verify supabase_db_analog_rebuild_main
    defaults ACL del constructor), `schema.sql`, `auth-links.sql` (los cuatro
    triggers de producción en `auth.users`), `operational-seed.sql` (política de
    altas desactivada, tres nombres neutrales sin UUID, las banderas `costs` y
-   `film_inventory` como en producción y los tres jobs de cron con sus horarios)
+   `film_inventory` como en producción y los seis jobs de cron con sus horarios)
    y `baseline_contract.sql`.
 4. Commit y el mismo contrato desde otra conexión.
 

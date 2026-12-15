@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-15",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "664bebe77d4cab4f4970e383b194a2fb30db6e41",
-  "latestMigration": "20261214230000_inbox_choose_username.sql",
+  "sourceBaseCommit": "2cc95a6d9ee2db5228620073e69a8885f009b7c7",
+  "latestMigration": "20261215190000_inactive_accounts.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 474327,
-      "sha256": "2952fe4c73dc1a4b6e1fa2bbff71bc945e0a2e3a6ca867bf416c5a1091543299"
+      "bytes": 489399,
+      "sha256": "2598415f4b9aa05acc32add828ff1d86e0ba028b6edc2d900736457f90bc317e"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
@@ -22,8 +22,8 @@
     },
     {
       "path": "supabase/baseline/operational-seed.sql",
-      "bytes": 1104,
-      "sha256": "0b9a6d595983500aad487932c676a52f3f23c3cf5f62acf7ebd340e26a347ccb"
+      "bytes": 1451,
+      "sha256": "6c28a03af5b9415001efd88292a41f7b8ee66eb69d849e143a165214ba67490d"
     },
     {
       "path": "supabase/baseline/local-engine.sql",
