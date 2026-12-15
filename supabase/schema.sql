@@ -1026,9 +1026,10 @@ begin
   return query
   with picked as (
     select m.id from app_private.inactivity_mail m
-     where m.status = 'pending'
+     where m.delete_on >= (now() at time zone 'America/Mexico_City')::date
+       and (m.status = 'pending'
         or (m.status = 'error' and m.attempts < 5)
-        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes')
+        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes'))
      order by m.attempts, m.created_at
      limit p_limit
      for update skip locked
@@ -1067,7 +1068,7 @@ begin
      set status = p_status,
          attempts = m.attempts + 1,
          sent_at = case when p_status in ('sent', 'rejected') then now() else m.sent_at end
-   where m.id = p_id;
+   where m.id = p_id and m.status = 'sending';
 end;
 $$;
 
@@ -1081,9 +1082,10 @@ CREATE OR REPLACE FUNCTION "app_private"."inactivity_mail_due"() RETURNS boolean
     AS $$
   select exists (
     select 1 from app_private.inactivity_mail m
-     where m.status = 'pending'
+     where m.delete_on >= (now() at time zone 'America/Mexico_City')::date
+       and (m.status = 'pending'
         or (m.status = 'error' and m.attempts < 5)
-        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes'));
+        or (m.status = 'sending' and m.claimed_at < now() - interval '10 minutes')));
 $$;
 
 
@@ -1129,6 +1131,17 @@ declare
   v_due integer;
   v_rejected integer;
 begin
+  -- 0. Exempted (or made founder) after the warning: out of the process, and
+  --    what was still waiting to be sent is dropped.
+  with gone as (
+    delete from app_private.inactivity_accounts a
+     where exists (select 1 from app_private.inactivity_exempt e where e.user_id = a.user_id)
+        or exists (select 1 from public.user_roles r where r.user_id = a.user_id and r.is_founder)
+    returning a.user_id
+  )
+  delete from app_private.inactivity_mail m using gone
+   where m.user_id = gone.user_id and m.status not in ('sent', 'rejected');
+
   -- 1. Activity after the warning: the clock starts again.
   with back as (
     delete from app_private.inactivity_accounts a
@@ -1176,7 +1189,8 @@ begin
   on conflict do nothing;
 
   -- 4. Due at the end of this month: a last reminder to each, and the count
-  --    to the owner.
+  --    to the owner. The count is what the next purge will delete: this
+  --    month's accounts and any left over from a paused month.
   with remind as (
     update app_private.inactivity_accounts a
        set reminded_at = p_now
@@ -1194,7 +1208,7 @@ begin
               and m.delete_on = a.delete_on and m.status = 'rejected'))
     into v_due, v_rejected
     from app_private.inactivity_accounts a
-   where a.delete_on = v_this;
+   where a.delete_on <= v_this;
 
   if v_due > 0 then
     insert into app_private.inactivity_mail (kind, user_id, delete_on, payload)
@@ -1243,9 +1257,14 @@ begin
     begin
       -- The same path as delete_my_account: a legitimate bulk delete that
       -- leaves no copy in the trash; film_stocks and labs keep the rows
-      -- without an author (ON DELETE SET NULL).
+      -- without an author (ON DELETE SET NULL). Checks stay deferred during
+      -- the delete, as at commit (the identity check needs the whole cascade
+      -- done), and run right after it, inside this account's block: a failure
+      -- rolls back this account only, not the whole purge at commit.
+      set constraints all deferred;
       perform set_config('app.borrando_cuenta', 'si', true);
       delete from auth.users where id = r.user_id;
+      set constraints all immediate;
       perform set_config('app.borrando_cuenta', '', true);
       v_deleted := v_deleted + 1;
     exception when others then
