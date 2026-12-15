@@ -22,18 +22,6 @@
   -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  .shell {
-    --bg: #14110d;
-    --text: #f3eadb;
-    --muted: #afa89d;
-    --line: #49443b;
-    --dot: #625b50;
-    --accent-text: #eb5b3b;
-    color-scheme: dark;
-  }
-}
-
 /* The site-wide grain belongs to the old look; Contacto has no texture.
    The body takes the page colour too, so overscroll does not flash the old
    dark background. */
@@ -43,12 +31,6 @@
 
 :global(body):has(.shell) {
   background: #e8e6de;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(body):has(.shell) {
-    background: #14110d;
-  }
 }
 
 /* The app's dot field: 17 px pitch, fading down the page. */

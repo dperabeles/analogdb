@@ -37,35 +37,12 @@
   overflow-x: hidden;
 }
 
-@media (prefers-color-scheme: dark) {
-  .landing {
-    --bg: #14110d;
-    --deep: #12100d;
-    --surface: #1e1a15;
-    --text: #f3eadb;
-    --soft: #e8dfd1;
-    --muted: #afa89d;
-    --faint: #827b70;
-    --line: #49443b;
-    --line-soft: #332d25;
-    --dot: #625b50;
-    --accent-text: #eb5b3b;
-    color-scheme: dark;
-  }
-}
-
 :global(body):has(.landing)::before {
   display: none;
 }
 
 :global(body):has(.landing) {
   background: #e8e6de;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(body):has(.landing) {
-    background: #14110d;
-  }
 }
 
 :global(html):has(.landing) {
