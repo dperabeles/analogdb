@@ -20,28 +20,24 @@ mapa de dónde está cada uno y en qué estado.
 | Proveedor | Qué trata | Dónde se acepta / descarga | Estado |
 | --- | --- | --- | --- |
 | **Supabase** | Base de datos, autenticación, contenido del usuario | Dashboard → Organization → Legal Documents | ⬜ pendiente |
-| **Sentry** | Reportes de error con UUID de usuario | Settings → Legal & Compliance | ⬜ pendiente |
+| **Sentry** | Reportes de error y rendimiento de la app (sin ID de cuenta, correo ni IP) | Settings → Legal & Compliance | ⬜ pendiente |
 | **Resend** | Correo transaccional (altas, recuperación, avisos) | Dashboard → Settings → Legal | ⬜ pendiente |
 | **Vercel** | Alojamiento de la web, logs de petición | Dashboard → Settings → Legal → DPA | ⬜ pendiente |
-| **Google / Firebase** | Push (**todavía no integrado**) | Google Cloud → Terms → Data Processing Terms | ⬜ no aplica aún |
+| **Google / Firebase** | Notificaciones push (token del dispositivo) | Firebase / Google Cloud → Terms → Data Processing Terms | ⬜ pendiente |
 
-**Firebase no aplica todavía**: la app no integra FCM (ANA-37 sigue abierto),
-así que hoy no se le manda ningún dato. En cuanto entre push, ese DPA pasa a
-ser obligatorio antes de enviar la primera notificación.
+**Firebase ya aplica**: desde que la app manda notificaciones push (ANA-74), el
+token del dispositivo pasa por Firebase Cloud Messaging, así que su DPA es tan
+necesario como los demás.
 
 ## Cómo guardarlos
 
-Un PDF por proveedor, con la fecha de aceptación en el nombre:
+**Los PDF no van en este repositorio**: es público, y un DPA aceptado lleva
+los datos de la cuenta que lo aceptó. Se guardan fuera de git, en un lugar
+privado del responsable, un PDF por proveedor con la fecha de aceptación en el
+nombre (por ejemplo `supabase-dpa-2026-12.pdf`).
 
-```
-legal/dpas/supabase-dpa-2026-08.pdf
-legal/dpas/sentry-dpa-2026-08.pdf
-legal/dpas/resend-dpa-2026-08.pdf
-legal/dpas/vercel-dpa-2026-08.pdf
-```
-
-Marca la casilla de esta tabla al guardarlo, para que el estado no viva solo
-en la memoria de alguien.
+Aquí solo se marca el estado en la tabla (✅ y el mes de aceptación), para que
+no viva solo en la memoria de alguien.
 
 ## Cuándo revisarlos
 
