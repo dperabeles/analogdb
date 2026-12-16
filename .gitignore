@@ -41,3 +41,6 @@ npm-debug.log*
 .env
 .env.local
 .env*.local
+
+# Accepted DPAs carry account details; they are kept outside this public repo.
+legal/dpas/*.pdf
