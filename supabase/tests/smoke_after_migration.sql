@@ -19,6 +19,10 @@ begin
   select u, 'zz-'||u||'@example.invalid', jsonb_build_object('username','zz'||substr(replace(u::text,'-',''),1,12)), 'authenticated','authenticated'
     from unnest(array[z.a, z.b]) u;
   update public.profiles set status = 'approved' where user_id in (z.a, z.b);
+  -- Writing frames requires Pro: A has it, B has none (whatever the gift).
+  insert into app_private.pro_entitlements (user_id, source) values (z.a, 'beta')
+    on conflict (user_id) where source = 'beta' do update set revoked_at = null;
+  delete from app_private.pro_entitlements where user_id = z.b;
 end $$;
 do $$
 declare z record; f bigint; r bigint; res text := ''; n int;
@@ -60,6 +64,22 @@ begin
     end;
   end if;
 
+  execute 'reset role';
+  -- Without Pro, a frame is refused.
+  perform set_config('request.jwt.claims', json_build_object('sub', z.b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  declare rb bigint;
+  begin
+    insert into public.rolls (owner_user_id, code, client_uuid, status)
+      values (z.b, 'ZZ-SMOKE-B', gen_random_uuid(), 'In Camera') returning id into rb;
+    begin
+      insert into public.roll_exposures (roll_id, frame_number, apertura) values (rb, 1, 'f/8');
+      res := res || 'fotograma sin Pro aceptado; ';
+    exception when insufficient_privilege then null;
+    end;
+    delete from public.rolls where id = rb;
+  exception when others then res := res || 'cuenta sin Pro: ' || sqlerrm || '; ';
+  end;
   execute 'reset role';
   -- Another account sees none of it.
   perform set_config('request.jwt.claims', json_build_object('sub', z.b, 'role', 'authenticated')::text, true);
