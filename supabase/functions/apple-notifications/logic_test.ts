@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1.0.13";
+import { assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 import { makeTestChain, transactionPayload } from "../_shared/test_chain.ts";
 import { makeVerifier } from "../_shared/apple.ts";
 import { type NotificationDb, handleNotification } from "./logic.ts";
@@ -7,8 +7,10 @@ const BUNDLE = "com.analogarchive.analogArchive";
 const PRODUCT = "com.analogarchive.analogArchive.pro";
 const APP_ID = 1234567890;
 
-function fakeDb() {
+function fakeDb({ revokeFailsOnce = false } = {}) {
   const seen = new Set<string>();
+  const revoked = new Set<string>();
+  let fail = revokeFailsOnce;
   const calls = { log: 0, revoke: [] as [string, string][] };
   const db: NotificationDb = {
     async log(uuid) {
@@ -18,11 +20,17 @@ function fakeDb() {
       return true;
     },
     async revoke(otid, reason) {
+      if (fail) {
+        fail = false;
+        throw new Error("connection lost");
+      }
       calls.revoke.push([otid, reason]);
+      if (revoked.has(otid)) return 0;
+      revoked.add(otid);
       return 1;
     },
   };
-  return { db, calls };
+  return { db, calls, revoked };
 }
 
 async function notification(chain: Awaited<ReturnType<typeof makeTestChain>>, type: string, over: Record<string, unknown> = {}) {
@@ -64,12 +72,23 @@ Deno.test("a revoke (Family Sharing loss) also revokes", async () => {
 
 Deno.test("Apple's retry of the same notification changes nothing", async () => {
   const chain = await makeTestChain();
-  const { db, calls } = fakeDb();
+  const { db, revoked } = fakeDb();
   const n = await notification(chain, "REFUND");
   await handleNotification(n, deps(chain.root, db));
   const again = await handleNotification(n, deps(chain.root, db));
   assertEquals(again, { status: 200, action: "duplicate" });
-  assertEquals(calls.revoke.length, 1);
+  assertEquals([...revoked], ["2000000000000777"]);
+});
+
+Deno.test("a refund whose revoke failed is applied on Apple's retry", async () => {
+  const chain = await makeTestChain();
+  const { db, revoked } = fakeDb({ revokeFailsOnce: true });
+  const n = await notification(chain, "REFUND");
+  await assertRejects(() => handleNotification(n, deps(chain.root, db)));
+  assertEquals(revoked.size, 0);
+  const again = await handleNotification(n, deps(chain.root, db));
+  assertEquals(again, { status: 200, action: "revoked" });
+  assertEquals([...revoked], ["2000000000000777"]);
 });
 
 Deno.test("other types are only logged", async () => {

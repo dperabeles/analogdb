@@ -99,6 +99,16 @@ begin
   select count(*) into n from app_private.pro_entitlements where original_transaction_id = 'pro-test-refunded';
   if n <> 0 then raise exception 'revoked purchase wrote a row'; end if;
 
+  -- Refunded later, and the app sends the refunded transaction before any
+  -- notification arrives: the row is revoked and kept, and Pro goes.
+  r := pg_temp.compra(d, d, 'pro-test-notoken', 'Production', true);
+  if r <> 'revoked' then raise exception 'app-sent refund: %', r; end if;
+  if app_private.has_pro(d) then raise exception 'D keeps Pro after an app-sent refund'; end if;
+  select count(*) into n from app_private.pro_entitlements
+   where original_transaction_id = 'pro-test-notoken' and revoked_at is not null
+     and revoke_reason = 'transaction_revoked';
+  if n <> 1 then raise exception 'app-sent refund revoked % rows', n; end if;
+
   -- Not approved: nothing.
   pend := pg_temp.cuenta('pend');
   update public.profiles set status = 'pending' where user_id = pend;

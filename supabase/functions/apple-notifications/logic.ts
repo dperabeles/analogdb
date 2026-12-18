@@ -1,6 +1,6 @@
 // What apple-notifications decides: verify an App Store Server Notification
-// V2, log it once, and revoke Pro on a refund or revocation of this app's
-// product. Retries from Apple (same notificationUUID) change nothing.
+// V2, revoke Pro on a refund or revocation of this app's product, then log it
+// once. Retries from Apple (same notificationUUID) change nothing.
 import {
   type AppleEnvironment,
   claimedEnvironment,
@@ -52,11 +52,11 @@ export async function handleNotification(signedPayload: string, deps: Notificati
   const subtype = typeof payload.subtype === "string" ? payload.subtype : null;
   const signed = typeof payload.signedDate === "number" ? new Date(payload.signedDate) : null;
 
+  // Revoke before logging: if the revoke fails, nothing is logged and Apple's
+  // retry tries again. Revoking an already revoked purchase changes nothing.
+  const revoking = REVOKING.has(type) && otid !== null && productId === deps.productId;
+  if (revoking) await deps.db.revoke(otid!, type);
   const fresh = await deps.db.log(uuid, type, subtype, otid, env, signed);
   if (!fresh) return { status: 200, action: "duplicate" };
-  if (REVOKING.has(type) && otid && productId === deps.productId) {
-    await deps.db.revoke(otid, type);
-    return { status: 200, action: "revoked" };
-  }
-  return { status: 200, action: "logged" };
+  return { status: 200, action: revoking ? "revoked" : "logged" };
 }

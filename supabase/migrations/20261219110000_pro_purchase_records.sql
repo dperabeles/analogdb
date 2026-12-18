@@ -44,12 +44,18 @@ begin
     return 'environment_refused';
   end if;
 
-  if p_revoked then
-    return 'revoked';
-  end if;
-
   -- One transaction, one row: serialize concurrent calls for the same id.
   perform pg_advisory_xact_lock(hashtextextended('pro:' || p_original_transaction_id, 0));
+
+  -- Apple signed this transaction as refunded or revoked. The app may hear of
+  -- it before any notification does, so revoke the row it granted (kept,
+  -- whoever holds it) and grant nothing.
+  if p_revoked then
+    update app_private.pro_entitlements
+       set revoked_at = now(), revoke_reason = 'transaction_revoked'
+     where original_transaction_id = p_original_transaction_id and revoked_at is null;
+    return 'revoked';
+  end if;
 
   select * into v_row from app_private.pro_entitlements e
   where e.original_transaction_id = p_original_transaction_id;
