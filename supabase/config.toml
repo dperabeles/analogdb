@@ -88,3 +88,12 @@ verify_jwt = false
 
 [functions.inactivity-mail]
 verify_jwt = false
+
+# Pro: the app calls verify-purchase with the user's session, so it keeps the
+# JWT check; Apple calls apple-notifications with no session, and that
+# function verifies Apple's signature on every request instead.
+[functions.verify-purchase]
+verify_jwt = true
+
+[functions.apple-notifications]
+verify_jwt = false
