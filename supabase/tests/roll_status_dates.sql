@@ -47,18 +47,19 @@ begin
   assert f.archived_on = hoy, 'd) archived_on no es hoy';
   assert f.in_lab_on = hoy and f.developed_on = '2026-12-10', 'd) cambió una fecha anterior';
 
-  -- e) Back to the lab: later dates cleared, the lab date is today again.
+  -- e) Back to the lab (a mis-tap undone): later dates cleared, the day it
+  -- really reached the lab is kept.
   update public.rolls set in_lab_on = '2026-12-05' where id = r;
   update public.rolls set status = 'In Development' where id = r;
   select * into f from public.rolls where id = r;
   assert f.developed_on is null and f.archived_on is null, 'e) no borró las fechas posteriores';
-  assert f.in_lab_on = hoy, 'e) la reentrada no puso hoy';
+  assert f.in_lab_on = '2026-12-05', 'e) regresar cambió el día en que llegó al lab';
 
   -- g) Editing another field with the same status leaves the dates alone.
   update public.rolls set developed_on = '2026-12-15', status = 'Developed' where id = r;
   update public.rolls set notes = 'x', status = 'Developed' where id = r;
   select * into f from public.rolls where id = r;
-  assert f.developed_on = '2026-12-15' and f.in_lab_on = hoy, 'g) una edición sin cambio de estado movió fechas';
+  assert f.developed_on = '2026-12-15' and f.in_lab_on = '2026-12-05', 'g) una edición sin cambio de estado movió fechas';
 
   -- h) A date alone can be corrected without changing the status.
   update public.rolls set developed_on = '2026-11-01' where id = r;

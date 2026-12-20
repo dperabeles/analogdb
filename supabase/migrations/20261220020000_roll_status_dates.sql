@@ -5,7 +5,7 @@
 -- local day in the same update that changes the status, also when the change
 -- waits offline; when a client sends none (the web), the trigger writes
 -- today in the owner's time zone. Going back to an earlier stage clears the
--- dates of the stages after it. Only status changes fill a date: a film
+-- dates of the stages after it and keeps the day of the one it returns to. Only status changes fill a date: a film
 -- inserted already developed or archived (an import) keeps what it brings,
 -- so no date is invented. Films that passed these stages before this change
 -- stay without a date: it was never recorded.
@@ -41,12 +41,13 @@ begin
    where p.user_id = new.owner_user_id;
   v_today := coalesce(v_today, (now() at time zone 'UTC')::date);
 
-  -- The stage it enters: the client's day, or today.
-  if v_rank = 3 and new.in_lab_on is not distinct from old.in_lab_on then
+  -- The stage it enters keeps a day it already has (going back after a
+  -- mis-tap) or the client's day; only an empty one takes today.
+  if v_rank = 3 and new.in_lab_on is null then
     new.in_lab_on := v_today;
-  elsif v_rank = 4 and new.developed_on is not distinct from old.developed_on then
+  elsif v_rank = 4 and new.developed_on is null then
     new.developed_on := v_today;
-  elsif v_rank = 5 and new.archived_on is not distinct from old.archived_on then
+  elsif v_rank = 5 and new.archived_on is null then
     new.archived_on := v_today;
   end if;
 
