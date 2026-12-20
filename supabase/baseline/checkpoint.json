@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-15",
+  "recordedAt": "2026-12-20",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "0eae6ecbb2ffc6664232ce36006a1b102c171f6b",
-  "latestMigration": "20261215220000_inactive_accounts_edges.sql",
+  "sourceBaseCommit": "435ed6ddcd158af428100f45d4976948163c6aca",
+  "latestMigration": "20261220020000_roll_status_dates.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 490574,
-      "sha256": "3b3a342475453e8e45163b7fe5912c32024b122cd981466ea1c70c077ede8793"
+      "bytes": 492627,
+      "sha256": "f31c3a357d3ee050e7fd2cebab4c45669f7a952d0b97eb44b0c8e18e3d1382a8"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

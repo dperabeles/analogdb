@@ -58,6 +58,19 @@ begin
       if n <> 1 then res := res || 'rolls_flat ve ' || n || ' filas; '; end if;
     exception when others then res := res || 'leer rolls_flat: ' || sqlerrm || '; ';
     end;
+    -- Stage dates: taking the film to the lab records the day.
+    begin
+      update public.rolls set status = 'In Development' where id = r;
+      if (select "IN LAB" from public.rolls_flat where id = r) is null then
+        res := res || 'sin fecha de En lab; ';
+      end if;
+      if not exists (select 1 from pg_class
+                      where oid = 'public.rolls_flat'::regclass
+                        and 'security_invoker=true' = any (reloptions)) then
+        res := res || 'rolls_flat sin security_invoker; ';
+      end if;
+    exception when others then res := res || 'fechas de estado: ' || sqlerrm || '; ';
+    end;
   end if;
 
   execute 'reset role';
