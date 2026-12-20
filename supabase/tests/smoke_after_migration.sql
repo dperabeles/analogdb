@@ -102,6 +102,24 @@ begin
   exception when others then res := res || 'logros: ' || sqlerrm || '; ';
   end;
 
+  -- Featured achievements: a private preference with an empty default; the
+  -- owner writes its own and anon reads none of it.
+  begin
+    if has_column_privilege('anon', 'public.profile_preferences', 'featured_achievements', 'select') then
+      res := res || 'anon lee featured_achievements; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    insert into public.profile_preferences (user_id) values (z.a)
+    on conflict (user_id) do nothing;
+    if (select featured_achievements from public.profile_preferences where user_id = z.a) is distinct from '{}'::text[] then
+      res := res || 'featured_achievements no empieza vacío; ';
+    end if;
+    update public.profile_preferences set featured_achievements = '{films}' where user_id = z.a;
+    execute 'reset role';
+  exception when others then res := res || 'destacados: ' || sqlerrm || '; ';
+  end;
+
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
   perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
