@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-20",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "435ed6ddcd158af428100f45d4976948163c6aca",
-  "latestMigration": "20261220020000_roll_status_dates.sql",
+  "sourceBaseCommit": "a86fb20f345281d44dd323355305b3a270e54e07",
+  "latestMigration": "20261220190000_achievement_ranks.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 492627,
-      "sha256": "f31c3a357d3ee050e7fd2cebab4c45669f7a952d0b97eb44b0c8e18e3d1382a8"
+      "bytes": 495525,
+      "sha256": "5e8961f2f337e71ef4160629bc066c18c27b8cb52960a787b51d953e137d0168"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

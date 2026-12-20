@@ -81,6 +81,27 @@ begin
   if n <> 0 then res := res || 'otra cuenta ve el rollo; '; end if;
   execute 'reset role';
 
+  -- Earned achievement ranks: private, with RLS, closed to anon, and the
+  -- owner can read its own (none here).
+  begin
+    if not exists (select 1 from pg_class
+                    where oid = 'public.achievement_ranks'::regclass and relrowsecurity) then
+      res := res || 'achievement_ranks sin RLS; ';
+    end if;
+    if has_table_privilege('anon', 'public.achievement_ranks', 'select') then
+      res := res || 'anon lee achievement_ranks; ';
+    end if;
+    if not exists (select 1 from app_private.feature_flags where feature = 'achievements') then
+      res := res || 'sin bandera achievements; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into n from public.achievement_ranks;
+    if n <> 0 then res := res || 'achievement_ranks ve ' || n || ' filas; '; end if;
+    execute 'reset role';
+  exception when others then res := res || 'logros: ' || sqlerrm || '; ';
+  end;
+
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
   perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
