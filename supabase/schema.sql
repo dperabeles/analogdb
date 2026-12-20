@@ -7763,6 +7763,37 @@ COMMENT ON TABLE "app_private"."username_claims" IS 'Private namespace. Held nam
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."achievement_ranks" (
+    "id" bigint NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "achievement_id" "text" NOT NULL,
+    "rank" smallint NOT NULL,
+    "earned_on" "date" NOT NULL,
+    "seen_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "achievement_ranks_achievement_id_check" CHECK (("achievement_id" ~ '^[a-z0-9_]{2,40}$'::"text")),
+    CONSTRAINT "achievement_ranks_rank_check" CHECK ((("rank" >= 0) AND ("rank" <= 5)))
+);
+
+
+ALTER TABLE "public"."achievement_ranks" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."achievement_ranks" IS 'Private earned achievement ranks (0 base .. 5 platinum): the day each was earned and when its owner saw it.';
+
+
+
+ALTER TABLE "public"."achievement_ranks" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."achievement_ranks_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."admin_action_approvals" (
     "action_id" "uuid" NOT NULL,
     "admin_user_id" "uuid" NOT NULL,
@@ -9022,6 +9053,16 @@ ALTER TABLE ONLY "app_private"."username_claims"
 
 
 
+ALTER TABLE ONLY "public"."achievement_ranks"
+    ADD CONSTRAINT "achievement_ranks_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."achievement_ranks"
+    ADD CONSTRAINT "achievement_ranks_user_achievement_rank_key" UNIQUE ("user_id", "achievement_id", "rank");
+
+
+
 ALTER TABLE ONLY "public"."admin_action_approvals"
     ADD CONSTRAINT "admin_action_approvals_pkey" PRIMARY KEY ("action_id", "admin_user_id");
 
@@ -9852,6 +9893,11 @@ ALTER TABLE ONLY "app_private"."username_claims"
 
 
 
+ALTER TABLE ONLY "public"."achievement_ranks"
+    ADD CONSTRAINT "achievement_ranks_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("user_id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."admin_action_approvals"
     ADD CONSTRAINT "admin_action_approvals_action_id_fkey" FOREIGN KEY ("action_id") REFERENCES "public"."admin_actions"("id") ON DELETE CASCADE;
 
@@ -10254,6 +10300,21 @@ ALTER TABLE "app_private"."profile_identities" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "app_private"."username_claims" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."achievement_ranks" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "achievement_ranks_insert_own" ON "public"."achievement_ranks" FOR INSERT TO "authenticated" WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"())))));
+
+
+
+CREATE POLICY "achievement_ranks_select_own" ON "public"."achievement_ranks" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "achievement_ranks_update_own" ON "public"."achievement_ranks" FOR UPDATE TO "authenticated" USING ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"()))))) WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"())))));
+
 
 
 ALTER TABLE "public"."admin_action_approvals" ENABLE ROW LEVEL SECURITY;
@@ -11845,6 +11906,21 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "app_private"."profile_identities" TO
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "app_private"."username_claims" TO "analog_profile_identity_executor";
 GRANT SELECT ON TABLE "app_private"."username_claims" TO "supabase_auth_admin";
+
+
+
+GRANT ALL ON TABLE "public"."achievement_ranks" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+GRANT SELECT,INSERT ON TABLE "public"."achievement_ranks" TO "authenticated";
+
+
+
+GRANT UPDATE("seen_at") ON TABLE "public"."achievement_ranks" TO "authenticated";
+
+
+
+GRANT ALL ON SEQUENCE "public"."achievement_ranks_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."achievement_ranks_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."achievement_ranks_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
