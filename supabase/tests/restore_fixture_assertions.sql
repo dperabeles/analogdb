@@ -6,7 +6,7 @@ declare
     "public.cameras":1,"public.lenses":1,"public.film_stocks":1,"public.rolls":1,
     "public.roll_exposures":1,"public.profile_preferences":1,"public.annual_film_goals":1,
     "app_private.identity_policy":1,"app_private.username_claims":4,"app_private.profile_identities":1,
-    "app_private.feature_flags":2,"public.manufacturers":1}';
+    "app_private.feature_flags":3,"public.manufacturers":1}';
   item record; amount bigint; qualified text; fixture_camera bigint; fixture_lens bigint; fixture_stock bigint;
   current_role_name name := current_user; restored_state jsonb;
 begin
