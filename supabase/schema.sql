@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-15.
+-- Structure of production (public + app_private) captured 2026-12-20.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -2918,6 +2918,52 @@ $$;
 
 
 ALTER FUNCTION "app_private"."rolls_places_sync"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."rolls_status_dates"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_rank int := case new.status
+    when 'In Camera' then 1
+    when 'To Develop' then 2
+    when 'In Development' then 3
+    when 'Developed' then 4
+    when 'Archived' then 5
+  end;
+  v_today date;
+begin
+  if new.status is not distinct from old.status or v_rank is null then
+    return new;
+  end if;
+
+  select (now() at time zone coalesce(p.timezone, 'UTC'))::date
+    into v_today
+    from public.profiles p
+   where p.user_id = new.owner_user_id;
+  v_today := coalesce(v_today, (now() at time zone 'UTC')::date);
+
+  -- The stage it enters keeps a day it already has (going back after a
+  -- mis-tap) or the client's day; only an empty one takes today.
+  if v_rank = 3 and new.in_lab_on is null then
+    new.in_lab_on := v_today;
+  elsif v_rank = 4 and new.developed_on is null then
+    new.developed_on := v_today;
+  elsif v_rank = 5 and new.archived_on is null then
+    new.archived_on := v_today;
+  end if;
+
+  -- The stages after it have not happened (again) yet.
+  if v_rank < 3 then new.in_lab_on := null; end if;
+  if v_rank < 4 then new.developed_on := null; end if;
+  if v_rank < 5 then new.archived_on := null; end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."rolls_status_dates"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) RETURNS "jsonb"
@@ -8102,6 +8148,9 @@ CREATE TABLE IF NOT EXISTS "public"."rolls" (
     "film_refrigerated" boolean DEFAULT false NOT NULL,
     "film_respooled" boolean DEFAULT false NOT NULL,
     "place_ids" bigint[] DEFAULT '{}'::bigint[] NOT NULL,
+    "in_lab_on" "date",
+    "developed_on" "date",
+    "archived_on" "date",
     CONSTRAINT "rolls_camera_snapshot_v1" CHECK (((("camera_snapshot" IS NULL) OR (("jsonb_typeof"("camera_snapshot") = 'object'::"text") AND (("camera_snapshot" -> 'version'::"text") = '1'::"jsonb") AND ("jsonb_typeof"(("camera_snapshot" -> 'display_name'::"text")) = 'string'::"text") AND ("length"("btrim"(("camera_snapshot" ->> 'display_name'::"text"))) > 0))) IS TRUE)),
     CONSTRAINT "rolls_exp_count_max" CHECK ((("exp_count" IS NULL) OR ("exp_count" <= 100))),
     CONSTRAINT "rolls_exp_count_positive" CHECK ((("exp_count" IS NULL) OR ("exp_count" >= 1))),
@@ -8853,7 +8902,10 @@ CREATE OR REPLACE VIEW "public"."rolls_flat" WITH ("security_invoker"='true') AS
     "r"."film_respooled" AS "FILM RESPOOLED",
     COALESCE(( SELECT "jsonb_agg"("jsonb_build_object"('id', "p"."id", 'kind', "p"."kind", 'label', "p"."label", 'names', "p"."names", 'lat', "p"."lat", 'lng', "p"."lng", 'country_code', "p"."country_code") ORDER BY "u"."ord") AS "jsonb_agg"
            FROM ("unnest"("r"."place_ids") WITH ORDINALITY "u"("id", "ord")
-             JOIN "public"."places" "p" ON (("p"."id" = "u"."id")))), '[]'::"jsonb") AS "PLACES"
+             JOIN "public"."places" "p" ON (("p"."id" = "u"."id")))), '[]'::"jsonb") AS "PLACES",
+    "to_char"(("r"."in_lab_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "IN LAB",
+    "to_char"(("r"."developed_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "DEVELOPED",
+    "to_char"(("r"."archived_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "ARCHIVED"
    FROM (((((("public"."rolls" "r"
      LEFT JOIN "public"."film_stocks" "fs" ON (("fs"."id" = "r"."film_stock_id")))
      LEFT JOIN "public"."cameras" "c" ON (("c"."id" = "r"."camera_id")))
@@ -9652,6 +9704,10 @@ CREATE OR REPLACE TRIGGER "rolls_mark_to_develop" BEFORE INSERT OR UPDATE OF "st
 
 
 CREATE OR REPLACE TRIGGER "rolls_places_sync" BEFORE INSERT OR UPDATE ON "public"."rolls" FOR EACH ROW EXECUTE FUNCTION "app_private"."rolls_places_sync"();
+
+
+
+CREATE OR REPLACE TRIGGER "rolls_status_dates" BEFORE UPDATE OF "status", "in_lab_on", "developed_on", "archived_on" ON "public"."rolls" FOR EACH ROW EXECUTE FUNCTION "app_private"."rolls_status_dates"();
 
 
 
@@ -11113,6 +11169,10 @@ REVOKE ALL ON FUNCTION "app_private"."rolls_mark_to_develop"() FROM PUBLIC;
 
 
 REVOKE ALL ON FUNCTION "app_private"."rolls_places_sync"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."rolls_status_dates"() FROM PUBLIC;
 
 
 
