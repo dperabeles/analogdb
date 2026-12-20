@@ -3076,6 +3076,27 @@ $$;
 ALTER FUNCTION "app_private"."unit_in_line"("u" "public"."film_units", "p_film_stock_id" bigint, "p_format" integer, "p_expiration_date" "jsonb", "p_declared_fresh" boolean, "p_refrigerated" boolean, "p_respooled" boolean) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."valid_featured_achievements"("ids" "text"[]) RETURNS boolean
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $_$
+  select ids is not null
+     and coalesce(pg_catalog.cardinality(ids), 0) <= 3
+     and pg_catalog.array_position(ids, null) is null
+     and (select pg_catalog.count(distinct x) = pg_catalog.count(*)
+            and pg_catalog.bool_and(x ~ '^[a-z0-9_]{2,40}$')
+                is distinct from false
+          from pg_catalog.unnest(ids) as x)
+$_$;
+
+
+ALTER FUNCTION "app_private"."valid_featured_achievements"("ids" "text"[]) OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."valid_featured_achievements"("ids" "text"[]) IS 'Shape of profile_preferences.featured_achievements: up to three distinct catalogue-like ids, no nulls.';
+
+
+
 CREATE OR REPLACE FUNCTION "app_private"."valid_username"("candidate" "text") RETURNS boolean
     LANGUAGE "sql" IMMUTABLE
     SET "search_path" TO ''
@@ -8658,8 +8679,10 @@ CREATE TABLE IF NOT EXISTS "public"."profile_preferences" (
     "favorite_lens_id" bigint,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "featured_achievements" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     CONSTRAINT "profile_preferences_alias_check" CHECK ((("alias" IS NULL) OR ((("char_length"("alias") >= 1) AND ("char_length"("alias") <= 40)) AND ("alias" = "btrim"("alias"))))),
-    CONSTRAINT "profile_preferences_bio_check" CHECK ((("bio" IS NULL) OR ((("char_length"("bio") >= 1) AND ("char_length"("bio") <= 160)) AND ("bio" = "btrim"("bio")))))
+    CONSTRAINT "profile_preferences_bio_check" CHECK ((("bio" IS NULL) OR ((("char_length"("bio") >= 1) AND ("char_length"("bio") <= 160)) AND ("bio" = "btrim"("bio"))))),
+    CONSTRAINT "profile_preferences_featured_achievements_check" CHECK ("app_private"."valid_featured_achievements"("featured_achievements"))
 );
 
 
@@ -8667,6 +8690,10 @@ ALTER TABLE "public"."profile_preferences" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."profile_preferences" IS 'Private owner-selected profile content. Never expose this table for social profile reads.';
+
+
+
+COMMENT ON COLUMN "public"."profile_preferences"."featured_achievements" IS 'Up to three achievement ids the owner chose to feature, in order.';
 
 
 
