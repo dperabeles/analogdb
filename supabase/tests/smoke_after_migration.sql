@@ -120,6 +120,42 @@ begin
   exception when others then res := res || 'destacados: ' || sqlerrm || '; ';
   end;
 
+  -- Challenges: the three tables have RLS and are closed to anon, the owner
+  -- reads its own (none here), the catalogue knows its ids and rolls_flat
+  -- keeps security_invoker with "PROCESS".
+  begin
+    if exists (select 1 from pg_class
+                where oid in ('public.challenge_months'::regclass, 'public.challenge_enrollments'::regclass,
+                              'public.challenge_stamps'::regclass) and not relrowsecurity) then
+      res := res || 'retos sin RLS; ';
+    end if;
+    if has_table_privilege('anon', 'public.challenge_enrollments', 'select')
+       or has_table_privilege('anon', 'public.challenge_stamps', 'select')
+       or has_table_privilege('anon', 'public.challenge_months', 'select') then
+      res := res || 'anon lee retos; ';
+    end if;
+    if app_private.challenge_kind('navidad') is distinct from 'dated'
+       or app_private.challenge_kind('twelve_months') is distinct from 'annual' then
+      res := res || 'catálogo de retos incompleto; ';
+    end if;
+    if not exists (select 1 from pg_class where oid = 'public.rolls_flat'::regclass
+                    and array_to_string(reloptions, ',') like '%security_invoker=true%') then
+      res := res || 'rolls_flat sin security_invoker; ';
+    end if;
+    if not exists (select 1 from information_schema.columns where table_schema = 'public'
+                    and table_name = 'rolls_flat' and column_name = 'PROCESS') then
+      res := res || 'rolls_flat sin PROCESS; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into n from public.challenge_enrollments;
+    if n <> 0 then res := res || 'challenge_enrollments ve ' || n || ' filas; '; end if;
+    select count(*) into n from public.challenge_stamps;
+    if n <> 0 then res := res || 'challenge_stamps ve ' || n || ' filas; '; end if;
+    execute 'reset role';
+  exception when others then res := res || 'retos: ' || sqlerrm || '; ';
+  end;
+
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
   perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
