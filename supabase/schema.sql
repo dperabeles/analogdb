@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-20.
+-- Structure of production (public + app_private) captured 2026-12-21.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -62,6 +62,22 @@ END));
 
 
 ALTER DOMAIN "public"."film_expiration_date" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."achievement_ranks_cap"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if (select pg_catalog.count(*) from public.achievement_ranks r where r.user_id = new.user_id) >= 300 then
+    raise exception 'achievement_ranks_cap' using errcode = 'P1212';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."achievement_ranks_cap"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."camera_format_ok"("p_format" "text") RETURNS boolean
@@ -490,6 +506,105 @@ $$;
 
 
 ALTER FUNCTION "app_private"."cameras_link_by_key"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") RETURNS integer
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select case p_id
+    when 'photography_day' then 8
+    when 'muertos' then 11
+    when 'navidad' then 12
+  end
+$$;
+
+
+ALTER FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") IS 'The only month a dated challenge can be the monthly challenge of.';
+
+
+
+CREATE OR REPLACE FUNCTION "app_private"."challenge_kind"("p_id" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select case p_id
+    when 'finish_one' then 'monthly'
+    when 'finish_pending' then 'monthly'
+    when 'bw' then 'monthly'
+    when 'new_stock' then 'monthly'
+    when 'camera_return' then 'monthly'
+    when 'push_two' then 'monthly'
+    when 'complete_three' then 'monthly'
+    when 'fridge' then 'monthly'
+    when 'new_lab' then 'monthly'
+    when 'photography_day' then 'dated'
+    when 'muertos' then 'dated'
+    when 'navidad' then 'dated'
+    when 'four_processes' then 'annual'
+    when 'three_types' then 'annual'
+    when 'one_camera' then 'annual'
+    when 'ten_stocks' then 'annual'
+    when 'twelve_months' then 'annual'
+  end
+$$;
+
+
+ALTER FUNCTION "app_private"."challenge_kind"("p_id" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, annual), or null for an unknown id.';
+
+
+
+CREATE OR REPLACE FUNCTION "app_private"."challenge_month_open"("p_month" "date", "p_now" timestamp with time zone DEFAULT "now"()) RETURNS boolean
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select p_month between pg_catalog.date_trunc('month', (p_now - interval '14 hours') at time zone 'UTC')::date
+                     and pg_catalog.date_trunc('month', (p_now + interval '14 hours') at time zone 'UTC')::date
+$$;
+
+
+ALTER FUNCTION "app_private"."challenge_month_open"("p_month" "date", "p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."challenge_month_open"("p_month" "date", "p_now" timestamp with time zone) IS 'Whether a month is the current month in some time zone (UTC-12 to UTC+14) at p_now.';
+
+
+
+CREATE OR REPLACE FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") RETURNS boolean
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $_$
+  select case app_private.challenge_kind(p_challenge)
+    when 'annual' then
+      p_period ~ '^[0-9]{4}$'
+      and p_period::integer between 2000
+          and pg_catalog.date_part('year', (now() + interval '14 hours') at time zone 'UTC')::integer
+    when 'monthly' then exists (
+      select 1 from public.challenge_enrollments e
+       where e.user_id = p_user and e.challenge_id = p_challenge
+         and p_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+         and e.month = (p_period || '-01')::date)
+    when 'dated' then exists (
+      select 1 from public.challenge_enrollments e
+       where e.user_id = p_user and e.challenge_id = p_challenge
+         and p_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+         and e.month = (p_period || '-01')::date)
+    else false
+  end
+$_$;
+
+
+ALTER FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: monthly ones need that month''s sign-up; annual ones a started year.';
+
 
 
 CREATE OR REPLACE FUNCTION "app_private"."charge_lab"("p_kind" "text", "p_dev_lab" bigint, "p_scan_lab" bigint) RETURNS bigint
@@ -3081,6 +3196,7 @@ CREATE OR REPLACE FUNCTION "app_private"."valid_featured_achievements"("ids" "te
     SET "search_path" TO ''
     AS $_$
   select ids is not null
+     and coalesce(pg_catalog.array_ndims(ids), 1) = 1
      and coalesce(pg_catalog.cardinality(ids), 0) <= 3
      and pg_catalog.array_position(ids, null) is null
      and (select pg_catalog.count(distinct x) = pg_catalog.count(*)
@@ -3514,6 +3630,27 @@ $$;
 
 
 ALTER FUNCTION "public"."admin_camera_model_update"("p_id" bigint, "p_manufacturer_id" bigint, "p_name" "text", "p_type" "text", "p_format" "text", "p_frame_sizes" "text"[], "p_mount_id" bigint, "p_interchangeable" boolean, "p_year_from" integer, "p_year_to" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_challenge_months"("p_from" "date", "p_to" "date") RETURNS TABLE("month" "date", "challenge_id" "text", "chosen" boolean, "enrolled" integer)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform app_private.require_admin();
+  return query
+    select m.month, m.challenge_id, m.chosen,
+           (select pg_catalog.count(*)::integer from public.challenge_enrollments e where e.month = m.month)
+      from public.month_challenges(p_from, p_to) as m;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_challenge_months"("p_from" "date", "p_to" "date") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."admin_challenge_months"("p_from" "date", "p_to" "date") IS 'Admin: each month of a range with its challenge and the number of sign-ups.';
+
 
 
 CREATE OR REPLACE FUNCTION "public"."admin_film_stock_merge"("p_from" bigint, "p_into" bigint) RETURNS bigint
@@ -4315,6 +4452,48 @@ $$;
 
 
 ALTER FUNCTION "public"."admin_merge_labs"("p_absorbed" bigint, "p_canonical" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_set_month_challenge"("p_month" "date", "p_challenge_id" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  v_month date := pg_catalog.date_trunc('month', p_month)::date;
+  v_kind text := app_private.challenge_kind(p_challenge_id);
+begin
+  if p_month is null or p_month <> v_month then
+    raise exception 'not_month_start' using errcode = 'P1207';
+  end if;
+  if v_kind is null or v_kind not in ('monthly', 'dated') then
+    raise exception 'unknown_challenge' using errcode = 'P1208';
+  end if;
+  if v_kind = 'dated'
+     and app_private.challenge_fixed_month(p_challenge_id) <> pg_catalog.date_part('month', v_month)::integer then
+    raise exception 'wrong_month' using errcode = 'P1209';
+  end if;
+  if v_month < pg_catalog.date_trunc('month', (now() - interval '14 hours') at time zone 'UTC')::date then
+    raise exception 'month_closed' using errcode = 'P1210';
+  end if;
+  if v_month <= pg_catalog.date_trunc('month', (now() + interval '14 hours') at time zone 'UTC')::date
+     and (exists (select 1 from public.challenge_months c where c.month = v_month)
+          or exists (select 1 from public.challenge_enrollments e where e.month = v_month)) then
+    raise exception 'month_started' using errcode = 'P1211';
+  end if;
+  insert into public.challenge_months (month, challenge_id, chosen_by)
+  values (v_month, p_challenge_id, v_admin)
+  on conflict (month) do update
+    set challenge_id = excluded.challenge_id, chosen_by = excluded.chosen_by, chosen_at = now();
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_set_month_challenge"("p_month" "date", "p_challenge_id" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."admin_set_month_challenge"("p_month" "date", "p_challenge_id" "text") IS 'Admin: set the monthly challenge of a month that has not started (or the first choice of the current one).';
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."profiles" (
@@ -6729,6 +6908,52 @@ $$;
 ALTER FUNCTION "public"."landing_metrics"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."month_challenge"("p_month" "date") RETURNS "text"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select coalesce(
+    (select c.challenge_id from public.challenge_months c
+      where c.month = pg_catalog.date_trunc('month', p_month)::date),
+    case pg_catalog.date_part('month', p_month)::integer
+      when 8 then 'photography_day'
+      when 11 then 'muertos'
+      when 12 then 'navidad'
+    end)
+$$;
+
+
+ALTER FUNCTION "public"."month_challenge"("p_month" "date") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."month_challenge"("p_month" "date") IS 'The monthly challenge of the month containing p_month, or null.';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."month_challenges"("p_from" "date", "p_to" "date") RETURNS TABLE("month" "date", "challenge_id" "text", "chosen" boolean)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select m::date,
+         public.month_challenge(m::date),
+         exists (select 1 from public.challenge_months c where c.month = m::date)
+    from pg_catalog.generate_series(
+           pg_catalog.date_trunc('month', p_from),
+           least(pg_catalog.date_trunc('month', p_to),
+                 pg_catalog.date_trunc('month', p_from) + interval '23 months'),
+           interval '1 month') as m
+   where public.month_challenge(m::date) is not null
+   order by 1
+$$;
+
+
+ALTER FUNCTION "public"."month_challenges"("p_from" "date", "p_to" "date") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."month_challenges"("p_from" "date", "p_to" "date") IS 'The monthly challenge of each month in a range of up to 24 months; months without one are left out.';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."my_features"() RETURNS "text"[]
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -7941,6 +8166,71 @@ ALTER TABLE "public"."catalog_changes" ALTER COLUMN "id" ADD GENERATED ALWAYS AS
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."challenge_enrollments" (
+    "user_id" "uuid" NOT NULL,
+    "month" "date" NOT NULL,
+    "challenge_id" "text" NOT NULL,
+    "enrolled_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "challenge_enrollments_challenge_check" CHECK (("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['monthly'::"text", 'dated'::"text"]))),
+    CONSTRAINT "challenge_enrollments_month_check" CHECK (("month" = ("date_trunc"('month'::"text", ("month")::timestamp with time zone))::"date"))
+);
+
+
+ALTER TABLE "public"."challenge_enrollments" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."challenge_enrollments" IS 'Private sign-ups to a monthly challenge: one per account and month, only while the month is open.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."challenge_months" (
+    "month" "date" NOT NULL,
+    "challenge_id" "text" NOT NULL,
+    "chosen_by" "uuid",
+    "chosen_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "challenge_months_challenge_check" CHECK ((("app_private"."challenge_kind"("challenge_id") = 'monthly'::"text") OR (("app_private"."challenge_kind"("challenge_id") = 'dated'::"text") AND ("app_private"."challenge_fixed_month"("challenge_id") = ("date_part"('month'::"text", "month"))::integer)))),
+    CONSTRAINT "challenge_months_month_check" CHECK (("month" = ("date_trunc"('month'::"text", ("month")::timestamp with time zone))::"date"))
+);
+
+
+ALTER TABLE "public"."challenge_months" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."challenge_months" IS 'The monthly challenge an admin chose for a month. Months without a row fall back to their dated challenge, if any.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."challenge_stamps" (
+    "id" bigint NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "challenge_id" "text" NOT NULL,
+    "period" "text" NOT NULL,
+    "earned_on" "date" NOT NULL,
+    "seen_at" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "challenge_stamps_challenge_check" CHECK (("app_private"."challenge_kind"("challenge_id") IS NOT NULL)),
+    CONSTRAINT "challenge_stamps_period_check" CHECK (((("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['monthly'::"text", 'dated'::"text"])) AND ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'annual'::"text") AND ("period" ~ '^[0-9]{4}$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'semester'::"text") AND ("period" ~ '^[0-9]{4}-H[12]$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'season'::"text") AND ("period" ~ '^[0-9]{4}-E[1-4]$'::"text"))))
+);
+
+
+ALTER TABLE "public"."challenge_stamps" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."challenge_stamps" IS 'Private challenge stamps: the period met (YYYY-MM or YYYY), the day it was met and when its owner saw it.';
+
+
+
+ALTER TABLE "public"."challenge_stamps" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."challenge_stamps_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."currencies" (
     "code" character(3) NOT NULL,
     "minor_unit" smallint NOT NULL,
@@ -8963,7 +9253,8 @@ CREATE OR REPLACE VIEW "public"."rolls_flat" WITH ("security_invoker"='true') AS
              JOIN "public"."places" "p" ON (("p"."id" = "u"."id")))), '[]'::"jsonb") AS "PLACES",
     "to_char"(("r"."in_lab_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "IN LAB",
     "to_char"(("r"."developed_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "DEVELOPED",
-    "to_char"(("r"."archived_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "ARCHIVED"
+    "to_char"(("r"."archived_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "ARCHIVED",
+    "fs"."process" AS "PROCESS"
    FROM (((((("public"."rolls" "r"
      LEFT JOIN "public"."film_stocks" "fs" ON (("fs"."id" = "r"."film_stock_id")))
      LEFT JOIN "public"."cameras" "c" ON (("c"."id" = "r"."camera_id")))
@@ -9122,6 +9413,26 @@ ALTER TABLE ONLY "public"."cameras"
 
 ALTER TABLE ONLY "public"."catalog_changes"
     ADD CONSTRAINT "catalog_changes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."challenge_enrollments"
+    ADD CONSTRAINT "challenge_enrollments_pkey" PRIMARY KEY ("user_id", "month");
+
+
+
+ALTER TABLE ONLY "public"."challenge_months"
+    ADD CONSTRAINT "challenge_months_pkey" PRIMARY KEY ("month");
+
+
+
+ALTER TABLE ONLY "public"."challenge_stamps"
+    ADD CONSTRAINT "challenge_stamps_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."challenge_stamps"
+    ADD CONSTRAINT "challenge_stamps_user_challenge_period_key" UNIQUE ("user_id", "challenge_id", "period");
 
 
 
@@ -9631,6 +9942,10 @@ CREATE OR REPLACE TRIGGER "aa_preserve_exposure_lens" BEFORE INSERT OR DELETE OR
 
 
 
+CREATE OR REPLACE TRIGGER "achievement_ranks_cap" BEFORE INSERT ON "public"."achievement_ranks" FOR EACH ROW EXECUTE FUNCTION "app_private"."achievement_ranks_cap"();
+
+
+
 CREATE OR REPLACE TRIGGER "admin_actions_notify" AFTER INSERT OR UPDATE OF "status" ON "public"."admin_actions" FOR EACH ROW EXECUTE FUNCTION "public"."notify_admin_action"();
 
 
@@ -9992,6 +10307,21 @@ ALTER TABLE ONLY "public"."catalog_changes"
 
 ALTER TABLE ONLY "public"."catalog_changes"
     ADD CONSTRAINT "catalog_changes_undone_by_fkey" FOREIGN KEY ("undone_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."challenge_enrollments"
+    ADD CONSTRAINT "challenge_enrollments_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("user_id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."challenge_months"
+    ADD CONSTRAINT "challenge_months_chosen_by_fkey" FOREIGN KEY ("chosen_by") REFERENCES "public"."profiles"("user_id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."challenge_stamps"
+    ADD CONSTRAINT "challenge_stamps_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("user_id") ON DELETE CASCADE;
 
 
 
@@ -10423,6 +10753,39 @@ ALTER TABLE "public"."catalog_changes" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "catalog_changes_admin_select" ON "public"."catalog_changes" FOR SELECT TO "authenticated" USING ("public"."app_is_admin"(( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."challenge_enrollments" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "challenge_enrollments_insert_own" ON "public"."challenge_enrollments" FOR INSERT TO "authenticated" WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"()))) AND "app_private"."challenge_month_open"("month") AND ("challenge_id" = "public"."month_challenge"("month"))));
+
+
+
+CREATE POLICY "challenge_enrollments_select_own" ON "public"."challenge_enrollments" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."challenge_months" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "challenge_months_select" ON "public"."challenge_months" FOR SELECT TO "authenticated" USING (true);
+
+
+
+ALTER TABLE "public"."challenge_stamps" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "challenge_stamps_insert_own" ON "public"."challenge_stamps" FOR INSERT TO "authenticated" WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"()))) AND "app_private"."challenge_stamp_allowed"("user_id", "challenge_id", "period")));
+
+
+
+CREATE POLICY "challenge_stamps_select_own" ON "public"."challenge_stamps" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "challenge_stamps_update_own" ON "public"."challenge_stamps" FOR UPDATE TO "authenticated" USING ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"()))))) WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"())))));
 
 
 
@@ -11324,6 +11687,12 @@ GRANT ALL ON FUNCTION "public"."admin_camera_model_update"("p_id" bigint, "p_man
 
 
 
+REVOKE ALL ON FUNCTION "public"."admin_challenge_months"("p_from" "date", "p_to" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_challenge_months"("p_from" "date", "p_to" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_challenge_months"("p_from" "date", "p_to" "date") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 REVOKE ALL ON FUNCTION "public"."admin_film_stock_merge"("p_from" bigint, "p_into" bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_film_stock_merge"("p_from" bigint, "p_into" bigint) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."admin_film_stock_merge"("p_from" bigint, "p_into" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -11429,6 +11798,12 @@ GRANT ALL ON FUNCTION "public"."admin_match_cameras"("p_maker" "text", "p_model"
 REVOKE ALL ON FUNCTION "public"."admin_merge_labs"("p_absorbed" bigint, "p_canonical" bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_merge_labs"("p_absorbed" bigint, "p_canonical" bigint) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."admin_merge_labs"("p_absorbed" bigint, "p_canonical" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_set_month_challenge"("p_month" "date", "p_challenge_id" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_set_month_challenge"("p_month" "date", "p_challenge_id" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_set_month_challenge"("p_month" "date", "p_challenge_id" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
@@ -11776,6 +12151,18 @@ GRANT ALL ON FUNCTION "public"."landing_metrics"() TO "authenticated";
 
 
 
+REVOKE ALL ON FUNCTION "public"."month_challenge"("p_month" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."month_challenge"("p_month" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."month_challenge"("p_month" "date") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."month_challenges"("p_from" "date", "p_to" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."month_challenges"("p_from" "date", "p_to" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."month_challenges"("p_from" "date", "p_to" "date") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 REVOKE ALL ON FUNCTION "public"."my_features"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."my_features"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."my_features"() TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -11993,6 +12380,66 @@ GRANT SELECT ON TABLE "public"."catalog_changes" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."catalog_changes_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."catalog_changes_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."catalog_changes_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT ALL ON TABLE "public"."challenge_enrollments" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+GRANT SELECT ON TABLE "public"."challenge_enrollments" TO "authenticated";
+
+
+
+GRANT INSERT("user_id") ON TABLE "public"."challenge_enrollments" TO "authenticated";
+
+
+
+GRANT INSERT("month") ON TABLE "public"."challenge_enrollments" TO "authenticated";
+
+
+
+GRANT INSERT("challenge_id") ON TABLE "public"."challenge_enrollments" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."challenge_months" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT SELECT("month") ON TABLE "public"."challenge_months" TO "authenticated";
+
+
+
+GRANT SELECT("challenge_id") ON TABLE "public"."challenge_months" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."challenge_stamps" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+GRANT SELECT ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT INSERT("user_id") ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT INSERT("challenge_id") ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT INSERT("period") ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT INSERT("earned_on") ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT INSERT("seen_at"),UPDATE("seen_at") ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT ALL ON SEQUENCE "public"."challenge_stamps_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."challenge_stamps_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."challenge_stamps_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 

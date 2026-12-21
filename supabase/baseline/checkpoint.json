@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-20",
+  "recordedAt": "2026-12-21",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "1c1a06ab7318bece1785c7efbd36d90705aabe84",
-  "latestMigration": "20261220230000_featured_achievements.sql",
+  "sourceBaseCommit": "8c17490ec82d80afec8b3488259334970efec860",
+  "latestMigration": "20261221000000_challenges.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 496700,
-      "sha256": "d2fd8e297a85d7424f075c168e2ca6e82a41a9a4130aee2c06f3b836c8c1b831"
+      "bytes": 514722,
+      "sha256": "c95c95ce5e7019b454e8f2ae144f213e47ded6dce6b7c7a93eb0bcf87164125b"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
