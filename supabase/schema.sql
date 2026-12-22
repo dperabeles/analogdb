@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-21.
+-- Structure of production (public + app_private) captured 2026-12-22.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -513,7 +513,10 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") 
     SET "search_path" TO ''
     AS $$
   select case p_id
+    when 'equinox_march' then 3
+    when 'solstice_june' then 6
     when 'photography_day' then 8
+    when 'equinox_september' then 9
     when 'muertos' then 11
     when 'navidad' then 12
   end
@@ -541,14 +544,27 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_kind"("p_id" "text") RETURNS
     when 'complete_three' then 'monthly'
     when 'fridge' then 'monthly'
     when 'new_lab' then 'monthly'
+    when 'two_films' then 'monthly'
+    when 'new_ground' then 'monthly'
+    when 'drawer_rescue' then 'monthly'
+    when 'slow_film' then 'monthly'
+    when 'every_frame' then 'monthly'
     when 'photography_day' then 'dated'
     when 'muertos' then 'dated'
     when 'navidad' then 'dated'
+    when 'equinox_march' then 'dated'
+    when 'solstice_june' then 'dated'
+    when 'equinox_september' then 'dated'
+    when 'season_films' then 'season'
+    when 'season_sampler' then 'season'
     when 'four_processes' then 'annual'
     when 'three_types' then 'annual'
     when 'one_camera' then 'annual'
     when 'ten_stocks' then 'annual'
     when 'twelve_months' then 'annual'
+    when 'loyal_ten' then 'annual'
+    when 'globetrotter' then 'annual'
+    when 'no_camera_left' then 'annual'
   end
 $$;
 
@@ -556,7 +572,7 @@ $$;
 ALTER FUNCTION "app_private"."challenge_kind"("p_id" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, annual), or null for an unknown id.';
+COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, season, annual), or null for an unknown id.';
 
 
 
@@ -585,6 +601,12 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uui
       p_period ~ '^[0-9]{4}$'
       and p_period::integer between 2000
           and pg_catalog.date_part('year', (now() + interval '14 hours') at time zone 'UTC')::integer
+    when 'season' then
+      p_period ~ '^[0-9]{4}-E[1-4]$'
+      and pg_catalog.left(p_period, 4)::integer >= 2000
+      and pg_catalog.make_date(pg_catalog.left(p_period, 4)::integer,
+                               pg_catalog.right(p_period, 1)::integer * 3, 1)
+          <= ((now() + interval '14 hours') at time zone 'UTC')::date
     when 'monthly' then exists (
       select 1 from public.challenge_enrollments e
        where e.user_id = p_user and e.challenge_id = p_challenge
@@ -603,7 +625,7 @@ $_$;
 ALTER FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: monthly ones need that month''s sign-up; annual ones a started year.';
+COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: monthly ones need that month''s sign-up; season ones a started season; annual ones a started year.';
 
 
 
@@ -964,6 +986,22 @@ $$;
 
 
 ALTER FUNCTION "app_private"."dedupe_film_stocks"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."exposure_location_country_follows"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if new.location_lat is null then
+    new.location_country_code := null;
+  end if;
+  return new;
+end
+$$;
+
+
+ALTER FUNCTION "app_private"."exposure_location_country_follows"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."feature_enabled"("p_user" "uuid", "p_feature" "text") RETURNS boolean
@@ -5604,6 +5642,32 @@ $$;
 ALTER FUNCTION "public"."expense_void"("p_command_id" "uuid", "p_source" "text", "p_id" "uuid", "p_expected_version" integer) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."exposure_set_country"("p_id" "uuid", "p_lat" double precision, "p_lng" double precision, "p_country" "text") RETURNS boolean
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $_$
+begin
+  if p_country is null or p_country !~ '^[A-Z]{2}$' then
+    return false;
+  end if;
+  update public.roll_exposures
+     set location_country_code = p_country
+   where id = p_id
+     and location_lat = p_lat
+     and location_lng = p_lng
+     and location_country_code is null;
+  return found;
+end
+$_$;
+
+
+ALTER FUNCTION "public"."exposure_set_country"("p_id" "uuid", "p_lat" double precision, "p_lng" double precision, "p_country" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."exposure_set_country"("p_id" "uuid", "p_lat" double precision, "p_lng" double precision, "p_country" "text") IS 'Fills the country of one of the caller''s frames, if empty and the point has not moved. RLS decides whose frames.';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."film_cost_set"("p_command_id" "uuid", "p_roll_id" bigint, "p_expected_version" integer, "p_unit_price_minor" bigint, "p_currency" "text", "p_purchased_on" "date") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -6908,6 +6972,25 @@ $$;
 ALTER FUNCTION "public"."landing_metrics"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."landmarks_version"() RETURNS "text"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select pg_catalog.md5(coalesce(pg_catalog.string_agg(
+    pg_catalog.concat_ws('|', l.id, l.list, l.site_key, l.name_es, l.name_en,
+      l.lat, l.lng, l.radius_m, l.country_code),
+    ',' order by l.id), ''))
+  from public.landmarks l
+$$;
+
+
+ALTER FUNCTION "public"."landmarks_version"() OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."landmarks_version"() IS 'Fingerprint of the public lists of places: changes whenever a row is added, removed or edited.';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."month_challenge"("p_month" "date") RETURNS "text"
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
@@ -6916,7 +6999,10 @@ CREATE OR REPLACE FUNCTION "public"."month_challenge"("p_month" "date") RETURNS 
     (select c.challenge_id from public.challenge_months c
       where c.month = pg_catalog.date_trunc('month', p_month)::date),
     case pg_catalog.date_part('month', p_month)::integer
+      when 3 then 'equinox_march'
+      when 6 then 'solstice_june'
       when 8 then 'photography_day'
+      when 9 then 'equinox_september'
       when 11 then 'muertos'
       when 12 then 'navidad'
     end)
@@ -7075,7 +7161,7 @@ $_$;
 ALTER FUNCTION "public"."place_add_name"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") RETURNS bigint
+CREATE OR REPLACE FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text" DEFAULT NULL::"text") RETURNS bigint
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
     AS $_$
@@ -7084,6 +7170,7 @@ declare
   v_entry jsonb := jsonb_build_object('name', btrim(p_name), 'area', nullif(btrim(p_area), ''));
   v_uid uuid := auth.uid();
   v_id bigint;
+  v_category text := case when p_category ~ '^[a-z][a-zA-Z]{1,40}$' then p_category end;
 begin
   if p_lang is null or p_lang !~ '^[a-z]{2}$' then
     raise exception 'language must be a two-letter code' using errcode = '22023';
@@ -7110,21 +7197,24 @@ begin
     update public.places
        set names = names || jsonb_build_object(v_lang, v_entry)
      where id = v_id and (names -> v_lang) is null;
+    update public.places
+       set category = v_category
+     where id = v_id and category is null and v_category is not null;
     return v_id;
   end if;
-  insert into public.places (owner_user_id, kind, label, names, lat, lng, country_code, apple_id)
+  insert into public.places (owner_user_id, kind, label, names, lat, lng, country_code, apple_id, category)
   values (v_uid, 'map', v_entry ->> 'name', jsonb_build_object(v_lang, v_entry),
-          p_lat, p_lng, upper(nullif(p_country_code, '')), nullif(p_apple_id, ''))
+          p_lat, p_lng, upper(nullif(p_country_code, '')), nullif(p_apple_id, ''), v_category)
   returning id into v_id;
   return v_id;
 end
 $_$;
 
 
-ALTER FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") OWNER TO "postgres";
+ALTER FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") RETURNS bigint
+CREATE OR REPLACE FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text" DEFAULT NULL::"text") RETURNS bigint
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $_$
@@ -7133,6 +7223,7 @@ declare
   v_lang text := p_lang;
   v_entry jsonb := jsonb_build_object('name', btrim(p_name), 'area', nullif(btrim(p_area), ''));
   v_other bigint;
+  v_category text := case when p_category ~ '^[a-z][a-zA-Z]{1,40}$' then p_category end;
 begin
   if p_lang is null or p_lang !~ '^[a-z]{2}$' then
     raise exception 'language must be a two-letter code' using errcode = '22023';
@@ -7160,6 +7251,9 @@ begin
     update public.places
        set names = names || jsonb_build_object(v_lang, v_entry)
      where id = v_other and (names -> v_lang) is null;
+    update public.places
+       set category = v_category
+     where id = v_other and category is null and v_category is not null;
     delete from public.places where id = p_id;
     return v_other;
   end if;
@@ -7169,14 +7263,15 @@ begin
          names = names || jsonb_build_object(v_lang, v_entry),
          lat = p_lat, lng = p_lng,
          country_code = upper(nullif(p_country_code, '')),
-         apple_id = nullif(p_apple_id, '')
+         apple_id = nullif(p_apple_id, ''),
+         category = v_category
    where id = p_id;
   return p_id;
 end
 $_$;
 
 
-ALTER FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") OWNER TO "postgres";
+ALTER FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."place_own"("p_label" "text") RETURNS bigint
@@ -7202,6 +7297,32 @@ $$;
 
 
 ALTER FUNCTION "public"."place_own"("p_label" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."place_set_category"("p_id" bigint, "p_apple_id" "text", "p_category" "text") RETURNS boolean
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $_$
+begin
+  if p_category is null or p_category !~ '^[a-z][a-zA-Z]{1,40}$' then
+    return false;
+  end if;
+  update public.places
+     set category = p_category
+   where id = p_id
+     and owner_user_id = (select auth.uid())
+     and apple_id = p_apple_id
+     and category is null;
+  return found;
+end
+$_$;
+
+
+ALTER FUNCTION "public"."place_set_category"("p_id" bigint, "p_apple_id" "text", "p_category" "text") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."place_set_category"("p_id" bigint, "p_apple_id" "text", "p_category" "text") IS 'Fills the Apple category of one of the caller''s places, if empty and still that Apple place.';
+
 
 
 CREATE OR REPLACE FUNCTION "public"."preserve_exposure_lens"() RETURNS "trigger"
@@ -8216,7 +8337,7 @@ CREATE TABLE IF NOT EXISTS "public"."challenge_stamps" (
 ALTER TABLE "public"."challenge_stamps" OWNER TO "postgres";
 
 
-COMMENT ON TABLE "public"."challenge_stamps" IS 'Private challenge stamps: the period met (YYYY-MM or YYYY), the day it was met and when its owner saw it.';
+COMMENT ON TABLE "public"."challenge_stamps" IS 'Private challenge stamps: the period met (YYYY-MM, YYYY-E1..E4 or YYYY), the day it was met and when its owner saw it.';
 
 
 
@@ -8881,6 +9002,45 @@ ALTER TABLE "public"."labs" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."landmarks" (
+    "id" bigint NOT NULL,
+    "list" "text" NOT NULL,
+    "site_key" "text" NOT NULL,
+    "name_es" "text" NOT NULL,
+    "name_en" "text" NOT NULL,
+    "lat" double precision NOT NULL,
+    "lng" double precision NOT NULL,
+    "radius_m" integer NOT NULL,
+    "country_code" "text",
+    CONSTRAINT "landmarks_country_code_check" CHECK (("country_code" ~ '^[A-Z]{2}$'::"text")),
+    CONSTRAINT "landmarks_lat_check" CHECK ((("lat" >= ('-90'::integer)::double precision) AND ("lat" <= (90)::double precision))),
+    CONSTRAINT "landmarks_list_check" CHECK (("list" = ANY (ARRAY['capital'::"text", 'wonder'::"text", 'ancient_wonder'::"text", 'postcard'::"text", 'world_cup'::"text", 'world_heritage'::"text", 'archaeology'::"text", 'magic_town'::"text", 'sacred'::"text"]))),
+    CONSTRAINT "landmarks_lng_check" CHECK ((("lng" >= ('-180'::integer)::double precision) AND ("lng" <= (180)::double precision))),
+    CONSTRAINT "landmarks_name_en_check" CHECK ((("length"("btrim"("name_en")) >= 1) AND ("length"("btrim"("name_en")) <= 120))),
+    CONSTRAINT "landmarks_name_es_check" CHECK ((("length"("btrim"("name_es")) >= 1) AND ("length"("btrim"("name_es")) <= 120))),
+    CONSTRAINT "landmarks_radius_check" CHECK ((("radius_m" >= 50) AND ("radius_m" <= 50000))),
+    CONSTRAINT "landmarks_site_key_check" CHECK (("site_key" ~ '^[a-z0-9_]{2,60}$'::"text"))
+);
+
+
+ALTER TABLE "public"."landmarks" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."landmarks" IS 'Public lists place achievements count against: one row per point of a site; a photo within radius_m of a point is at the site. No account data.';
+
+
+
+ALTER TABLE "public"."landmarks" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."landmarks_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 ALTER TABLE "public"."lens_mounts" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME "public"."lens_mounts_id_seq"
     START WITH 1
@@ -8926,6 +9086,8 @@ CREATE TABLE IF NOT EXISTS "public"."places" (
     "apple_id" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "category" "text",
+    CONSTRAINT "places_category_check" CHECK (("category" ~ '^[a-z][a-zA-Z]{1,40}$'::"text")),
     CONSTRAINT "places_country_code_check" CHECK (("country_code" ~ '^[A-Z]{2}$'::"text")),
     CONSTRAINT "places_kind_check" CHECK (("kind" = ANY (ARRAY['map'::"text", 'own'::"text"]))),
     CONSTRAINT "places_label_check" CHECK ((("btrim"("label") <> ''::"text") AND ("label" = "btrim"("label")))),
@@ -8937,6 +9099,10 @@ CREATE TABLE IF NOT EXISTS "public"."places" (
 
 
 ALTER TABLE "public"."places" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."places"."category" IS 'Apple Maps point-of-interest category (beach, museum, nationalPark…), or null.';
+
 
 
 ALTER TABLE "public"."places" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
@@ -9124,12 +9290,15 @@ CREATE TABLE IF NOT EXISTS "public"."roll_exposures" (
     "location_at" timestamp with time zone,
     "location_name" "text",
     "location_area" "text",
+    "location_country_code" "text",
     CONSTRAINT "exposure_lens_contract" CHECK ((((("lens_source" IS NULL) AND ("lens_id" IS NULL) AND ("lens_snapshot" IS NULL)) OR (("lens_source" = ANY (ARRAY['unknown'::"text", 'fixed_camera'::"text"])) AND ("lens_id" IS NULL) AND ("lens_snapshot" IS NULL)) OR (("lens_source" = ANY (ARRAY['roll_default'::"text", 'frame_selected'::"text"])) AND ("lens_snapshot" IS NOT NULL) AND ("jsonb_typeof"("lens_snapshot") = 'object'::"text") AND (("lens_snapshot" -> 'version'::"text") = '1'::"jsonb") AND ("jsonb_typeof"(("lens_snapshot" -> 'display_name'::"text")) = 'string'::"text") AND ("length"(TRIM(BOTH FROM ("lens_snapshot" ->> 'display_name'::"text"))) > 0))) IS TRUE)),
     CONSTRAINT "exposure_lens_snapshot_keys" CHECK ((("lens_snapshot" IS NULL) OR (("lens_snapshot" ? 'version'::"text") AND ("lens_snapshot" ? 'display_name'::"text")))),
     CONSTRAINT "exposure_lens_source" CHECK ((("lens_source" IS NULL) OR ("lens_source" = ANY (ARRAY['roll_default'::"text", 'frame_selected'::"text", 'unknown'::"text", 'fixed_camera'::"text"])))),
     CONSTRAINT "roll_exposures_frame_number_check" CHECK (("frame_number" > 0)),
     CONSTRAINT "roll_exposures_location_accuracy_m_check" CHECK (("location_accuracy_m" >= (0)::double precision)),
     CONSTRAINT "roll_exposures_location_complete" CHECK (("num_nulls"("location_lat", "location_lng", "location_source", "location_at") = ANY (ARRAY[0, 4]))),
+    CONSTRAINT "roll_exposures_location_country_check" CHECK (("location_country_code" ~ '^[A-Z]{2}$'::"text")),
+    CONSTRAINT "roll_exposures_location_country_point" CHECK ((("location_lat" IS NOT NULL) OR ("location_country_code" IS NULL))),
     CONSTRAINT "roll_exposures_location_lat_check" CHECK ((("location_lat" >= ('-90'::integer)::double precision) AND ("location_lat" <= (90)::double precision))),
     CONSTRAINT "roll_exposures_location_lng_check" CHECK ((("location_lng" >= ('-180'::integer)::double precision) AND ("location_lng" <= (180)::double precision))),
     CONSTRAINT "roll_exposures_location_source_check" CHECK (("location_source" = ANY (ARRAY['device'::"text", 'map'::"text", 'copied'::"text"]))),
@@ -9173,6 +9342,10 @@ COMMENT ON COLUMN "public"."roll_exposures"."location_name" IS 'Street address A
 
 
 COMMENT ON COLUMN "public"."roll_exposures"."location_area" IS 'Neighborhood, city, region and country for the point, if any.';
+
+
+
+COMMENT ON COLUMN "public"."roll_exposures"."location_country_code" IS 'ISO code of the country Apple gave for the point, if any. Cleared with the location.';
 
 
 
@@ -9248,7 +9421,7 @@ CREATE OR REPLACE VIEW "public"."rolls_flat" WITH ("security_invoker"='true') AS
     (("r"."lens_id" IS NULL) AND ("r"."lens_snapshot" IS NOT NULL)) AS "LENS DELETED",
     "r"."film_refrigerated" AS "FILM REFRIGERATED",
     "r"."film_respooled" AS "FILM RESPOOLED",
-    COALESCE(( SELECT "jsonb_agg"("jsonb_build_object"('id', "p"."id", 'kind', "p"."kind", 'label', "p"."label", 'names', "p"."names", 'lat', "p"."lat", 'lng', "p"."lng", 'country_code', "p"."country_code") ORDER BY "u"."ord") AS "jsonb_agg"
+    COALESCE(( SELECT "jsonb_agg"("jsonb_build_object"('id', "p"."id", 'kind', "p"."kind", 'label', "p"."label", 'names', "p"."names", 'lat', "p"."lat", 'lng', "p"."lng", 'country_code', "p"."country_code", 'category', "p"."category") ORDER BY "u"."ord") AS "jsonb_agg"
            FROM ("unnest"("r"."place_ids") WITH ORDINALITY "u"("id", "ord")
              JOIN "public"."places" "p" ON (("p"."id" = "u"."id")))), '[]'::"jsonb") AS "PLACES",
     "to_char"(("r"."in_lab_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "IN LAB",
@@ -9523,6 +9696,16 @@ ALTER TABLE ONLY "public"."labs"
 
 ALTER TABLE ONLY "public"."labs"
     ADD CONSTRAINT "labs_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."landmarks"
+    ADD CONSTRAINT "landmarks_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."landmarks"
+    ADD CONSTRAINT "landmarks_point_key" UNIQUE ("list", "site_key", "lat", "lng");
 
 
 
@@ -10055,6 +10238,10 @@ CREATE OR REPLACE TRIGGER "places_touch" BEFORE UPDATE ON "public"."places" FOR 
 
 
 CREATE OR REPLACE TRIGGER "profile_preferences_updated_at" BEFORE UPDATE ON "public"."profile_preferences" FOR EACH ROW EXECUTE FUNCTION "public"."touch_private_profile_updated_at"();
+
+
+
+CREATE OR REPLACE TRIGGER "roll_exposures_location_country" BEFORE INSERT OR UPDATE ON "public"."roll_exposures" FOR EACH ROW EXECUTE FUNCTION "app_private"."exposure_location_country_follows"();
 
 
 
@@ -10960,6 +11147,13 @@ CREATE POLICY "lab_merges_admin_select" ON "public"."lab_merges" FOR SELECT USIN
 
 
 ALTER TABLE "public"."labs" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."landmarks" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "landmarks_select" ON "public"."landmarks" FOR SELECT TO "authenticated" USING (true);
+
 
 
 ALTER TABLE "public"."lens_mounts" ENABLE ROW LEVEL SECURITY;
@@ -11964,6 +12158,12 @@ GRANT ALL ON FUNCTION "public"."expense_void"("p_command_id" "uuid", "p_source" 
 
 
 
+REVOKE ALL ON FUNCTION "public"."exposure_set_country"("p_id" "uuid", "p_lat" double precision, "p_lng" double precision, "p_country" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."exposure_set_country"("p_id" "uuid", "p_lat" double precision, "p_lng" double precision, "p_country" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."exposure_set_country"("p_id" "uuid", "p_lat" double precision, "p_lng" double precision, "p_country" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 REVOKE ALL ON FUNCTION "public"."film_cost_set"("p_command_id" "uuid", "p_roll_id" bigint, "p_expected_version" integer, "p_unit_price_minor" bigint, "p_currency" "text", "p_purchased_on" "date") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."film_cost_set"("p_command_id" "uuid", "p_roll_id" bigint, "p_expected_version" integer, "p_unit_price_minor" bigint, "p_currency" "text", "p_purchased_on" "date") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."film_cost_set"("p_command_id" "uuid", "p_roll_id" bigint, "p_expected_version" integer, "p_unit_price_minor" bigint, "p_currency" "text", "p_purchased_on" "date") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -12151,6 +12351,12 @@ GRANT ALL ON FUNCTION "public"."landing_metrics"() TO "authenticated";
 
 
 
+REVOKE ALL ON FUNCTION "public"."landmarks_version"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."landmarks_version"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."landmarks_version"() TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 REVOKE ALL ON FUNCTION "public"."month_challenge"("p_month" "date") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."month_challenge"("p_month" "date") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."month_challenge"("p_month" "date") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -12187,21 +12393,27 @@ GRANT ALL ON FUNCTION "public"."place_add_name"("p_id" bigint, "p_lang" "text", 
 
 
 
-REVOKE ALL ON FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+REVOKE ALL ON FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."place_from_map"("p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
-REVOKE ALL ON FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+REVOKE ALL ON FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."place_link_to_map"("p_id" bigint, "p_lang" "text", "p_name" "text", "p_area" "text", "p_lat" double precision, "p_lng" double precision, "p_country_code" "text", "p_apple_id" "text", "p_category" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
 REVOKE ALL ON FUNCTION "public"."place_own"("p_label" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."place_own"("p_label" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."place_own"("p_label" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."place_set_category"("p_id" bigint, "p_apple_id" "text", "p_category" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."place_set_category"("p_id" bigint, "p_apple_id" "text", "p_category" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."place_set_category"("p_id" bigint, "p_apple_id" "text", "p_category" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
@@ -12608,6 +12820,52 @@ GRANT ALL ON SEQUENCE "public"."lab_merges_id_seq" TO "service_role"; -- secret-
 
 GRANT ALL ON SEQUENCE "public"."labs_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."labs_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT ALL ON TABLE "public"."landmarks" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT SELECT("id") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("list") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("site_key") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("name_es") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("name_en") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("lat") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("lng") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("radius_m") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT SELECT("country_code") ON TABLE "public"."landmarks" TO "authenticated";
+
+
+
+GRANT ALL ON SEQUENCE "public"."landmarks_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."landmarks_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."landmarks_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
