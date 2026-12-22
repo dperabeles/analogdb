@@ -214,6 +214,24 @@ begin
   exception when others then res := res || 'lugares: ' || sqlerrm || '; ';
   end;
 
+  -- The four larger lists and the version the app checks before downloading
+  -- them: a signed-in account reads both, anon reads neither.
+  begin
+    if has_function_privilege('anon', 'public.landmarks_version()', 'execute') then
+      res := res || 'anon lee la versión de landmarks; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    if coalesce(public.landmarks_version(), '') !~ '^[0-9a-f]{32}$' then
+      res := res || 'versión de landmarks ilegible; ';
+    end if;
+    select count(distinct list) into n from public.landmarks
+    where list in ('world_heritage', 'archaeology', 'magic_town', 'sacred');
+    if n <> 4 then res := res || 'landmarks con ' || n || ' de las 4 listas nuevas; '; end if;
+    execute 'reset role';
+  exception when others then res := res || 'listas grandes: ' || sqlerrm || '; ';
+  end;
+
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
   perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
