@@ -52,6 +52,37 @@ begin
       insert into public.roll_exposures (roll_id, frame_number, apertura) values (r, 1, 'f/8');
     exception when others then res := res || 'fotograma: ' || sqlerrm || '; ';
     end;
+    -- A frame's location with its country, by a plain write as the outbox
+    -- does; removing the location without naming the country (older builds)
+    -- clears it. A place picked with its Apple category shows it in
+    -- rolls_flat."PLACES".
+    begin
+      update public.roll_exposures
+         set location_lat = 20.21167, location_lng = -87.46583, location_source = 'map',
+             location_at = now(), location_country_code = 'MX'
+       where roll_id = r and frame_number = 1;
+      if (select location_country_code from public.roll_exposures where roll_id = r and frame_number = 1)
+         is distinct from 'MX' then
+        res := res || 'país del fotograma no se guardó; ';
+      end if;
+      update public.roll_exposures
+         set location_lat = null, location_lng = null, location_source = null, location_at = null
+       where roll_id = r and frame_number = 1;
+      if (select location_country_code from public.roll_exposures where roll_id = r and frame_number = 1)
+         is not null then
+        res := res || 'el país sobrevivió a la ubicación; ';
+      end if;
+      update public.rolls
+         set place_ids = array[public.place_from_map(p_lang => 'es', p_name => 'ZZ Playa',
+               p_area => null, p_lat => 20.2, p_lng => -87.4, p_country_code => 'MX',
+               p_apple_id => 'zz-smoke-apple', p_category => 'beach')]
+       where id = r;
+      if (select "PLACES" -> 0 ->> 'category' from public.rolls_flat where id = r)
+         is distinct from 'beach' then
+        res := res || 'PLACES sin categoría; ';
+      end if;
+    exception when others then res := res || 'categoría y país: ' || sqlerrm || '; ';
+    end;
     -- What the web and the app read: the flat view, by the "#" code.
     begin
       select count(*) into n from public.rolls_flat where "#" = 'ZZ-SMOKE';
@@ -154,6 +185,51 @@ begin
     if n <> 0 then res := res || 'challenge_stamps ve ' || n || ' filas; '; end if;
     execute 'reset role';
   exception when others then res := res || 'retos: ' || sqlerrm || '; ';
+  end;
+
+  -- Season challenges and the public lists of places: the catalogue knows
+  -- the new kinds, landmarks has RLS, anon reads none of it and a signed-in
+  -- account reads the lists.
+  begin
+    if app_private.challenge_kind('season_films') is distinct from 'season'
+       or app_private.challenge_fixed_month('equinox_march') is distinct from 3 then
+      res := res || 'catálogo de retos sin la segunda tanda; ';
+    end if;
+    if not (select relrowsecurity from pg_class where oid = 'public.landmarks'::regclass) then
+      res := res || 'landmarks sin RLS; ';
+    end if;
+    if has_table_privilege('anon', 'public.landmarks', 'select') then
+      res := res || 'anon lee landmarks; ';
+    end if;
+    if has_table_privilege('authenticated', 'public.landmarks', 'insert')
+       or has_table_privilege('authenticated', 'public.landmarks', 'update')
+       or has_table_privilege('authenticated', 'public.landmarks', 'delete') then
+      res := res || 'authenticated escribe landmarks; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into n from public.landmarks;
+    if n = 0 then res := res || 'landmarks vacía para una cuenta; '; end if;
+    execute 'reset role';
+  exception when others then res := res || 'lugares: ' || sqlerrm || '; ';
+  end;
+
+  -- The four larger lists and the version the app checks before downloading
+  -- them: a signed-in account reads both, anon reads neither.
+  begin
+    if has_function_privilege('anon', 'public.landmarks_version()', 'execute') then
+      res := res || 'anon lee la versión de landmarks; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    if coalesce(public.landmarks_version(), '') !~ '^[0-9a-f]{32}$' then
+      res := res || 'versión de landmarks ilegible; ';
+    end if;
+    select count(distinct list) into n from public.landmarks
+    where list in ('world_heritage', 'archaeology', 'magic_town', 'sacred');
+    if n <> 4 then res := res || 'landmarks con ' || n || ' de las 4 listas nuevas; '; end if;
+    execute 'reset role';
+  exception when others then res := res || 'listas grandes: ' || sqlerrm || '; ';
   end;
 
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
