@@ -156,6 +156,33 @@ begin
   exception when others then res := res || 'retos: ' || sqlerrm || '; ';
   end;
 
+  -- Season challenges and the public lists of places: the catalogue knows
+  -- the new kinds, landmarks has RLS, anon reads none of it and a signed-in
+  -- account reads the lists.
+  begin
+    if app_private.challenge_kind('season_films') is distinct from 'season'
+       or app_private.challenge_fixed_month('equinox_march') is distinct from 3 then
+      res := res || 'catálogo de retos sin la segunda tanda; ';
+    end if;
+    if not (select relrowsecurity from pg_class where oid = 'public.landmarks'::regclass) then
+      res := res || 'landmarks sin RLS; ';
+    end if;
+    if has_table_privilege('anon', 'public.landmarks', 'select') then
+      res := res || 'anon lee landmarks; ';
+    end if;
+    if has_table_privilege('authenticated', 'public.landmarks', 'insert')
+       or has_table_privilege('authenticated', 'public.landmarks', 'update')
+       or has_table_privilege('authenticated', 'public.landmarks', 'delete') then
+      res := res || 'authenticated escribe landmarks; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    select count(*) into n from public.landmarks;
+    if n = 0 then res := res || 'landmarks vacía para una cuenta; '; end if;
+    execute 'reset role';
+  exception when others then res := res || 'lugares: ' || sqlerrm || '; ';
+  end;
+
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
   perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';

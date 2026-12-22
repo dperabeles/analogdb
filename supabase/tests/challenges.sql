@@ -31,7 +31,7 @@ begin
 
   -- h) The challenge of a month: the dated one unless an admin chose.
   assert public.month_challenge('2030-12-15') = 'navidad', 'h) diciembre sin elegir no es navidad';
-  assert public.month_challenge('2030-03-01') is null, 'h) marzo sin elegir debería no tener reto';
+  assert public.month_challenge('2030-04-01') is null, 'h) abril sin elegir debería no tener reto';
 
   -- g) The admin chooses.
   perform pg_temp.como(adm);
