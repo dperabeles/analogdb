@@ -12,12 +12,19 @@ declare
   per text := to_char(now() at time zone 'UTC', 'YYYY-MM');
   yr int := extract(year from now() at time zone 'UTC')::int;
   s text;
+  started boolean;
+  base int;
+  cur_ch text;
+  other_ch text;
 begin
   a := pg_temp.inv_user('cha');
   b := pg_temp.inv_user('chb');
   c := pg_temp.inv_user('chc');
   adm := pg_temp.inv_user('chadm');
   update public.user_roles set role = 'admin' where user_id = adm;
+  started := exists (select 1 from public.challenge_months where month = cur)
+          or exists (select 1 from public.challenge_enrollments where month = cur);
+  select count(*) into base from public.challenge_enrollments where month = cur;
   perform pg_temp.inv_member(a, 'achievements');
   perform pg_temp.inv_member(b, 'achievements');
 
@@ -41,8 +48,17 @@ begin
   perform pg_temp.espera_error('select public.admin_set_month_challenge(''2030-03-15'', ''bw'')', 'P1207');
   perform pg_temp.espera_error('select public.admin_set_month_challenge(''2030-03-01'', ''ten_stocks'')', 'P1208');
   perform pg_temp.espera_error('select public.admin_set_month_challenge(''2020-01-01'', ''bw'')', 'P1210');
-  perform public.admin_set_month_challenge(cur, 'finish_one');
+  -- The first choice of the current month, unless it already has one or
+  -- sign-ups (a real database in the middle of a month): then it is closed.
+  if started then
+    perform pg_temp.espera_error(format('select public.admin_set_month_challenge(%L, ''finish_one'')', cur), 'P1211');
+  else
+    perform public.admin_set_month_challenge(cur, 'finish_one');
+  end if;
   perform pg_temp.espera_error(format('select public.admin_set_month_challenge(%L, ''bw'')', cur), 'P1211');
+  -- From here on, this month's challenge as it stands, and another one.
+  cur_ch := public.month_challenge(cur);
+  other_ch := case when cur_ch = 'bw' then 'push_two' else 'bw' end;
   assert public.month_challenge('2030-12-01') = 'push_two', 'h) no tomó el elegido';
   select count(*) into n from public.month_challenges('2030-11-01', '2031-01-01');
   assert n = 2, 'h) month_challenges dio ' || n || ' meses, esperaba 2';
@@ -54,15 +70,15 @@ begin
   perform pg_temp.espera_error('select chosen_by from public.challenge_months', '42501');
 
   -- a) A signs up to this month's challenge and reads it.
-  insert into public.challenge_enrollments (user_id, month, challenge_id) values (a, cur, 'finish_one');
+  insert into public.challenge_enrollments (user_id, month, challenge_id) values (a, cur, cur_ch);
   select count(*) into n from public.challenge_enrollments;
   assert n = 1, 'a) A ve ' || n || ' inscripciones';
 
   -- b) Not twice, not another challenge, not outside the window.
   perform pg_temp.espera_error(format(
-    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, ''finish_one'')', a, cur), '23505');
+    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, %L)', a, cur, cur_ch), '23505');
   perform pg_temp.espera_error(format(
-    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, ''bw'')', a, cur), '42501');
+    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, %L)', a, cur, other_ch), '42501');
   perform pg_temp.espera_error(format(
     'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, ''2030-12-01'', ''push_two'')', a), '42501');
   perform pg_temp.espera_error(format(
@@ -70,10 +86,10 @@ begin
 
   -- d) Stamps: monthly with its sign-up, annual for a started year.
   insert into public.challenge_stamps (user_id, challenge_id, period, earned_on)
-  values (a, 'finish_one', per, current_date),
+  values (a, cur_ch, per, current_date),
          (a, 'twelve_months', (yr - 1)::text, make_date(yr - 1, 12, 31));
   perform pg_temp.espera_error(format(
-    'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''bw'', %L, current_date)', a, per), '42501');
+    'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, %L, %L, current_date)', a, other_ch, per), '42501');
   perform pg_temp.espera_error(format(
     'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''ten_stocks'', %L, current_date)', a, (yr + 1)::text), '42501');
   -- The shape of a period is checked by the table itself, without RLS.
@@ -86,7 +102,7 @@ begin
 
   -- e) The day never changes; seen_at does; nothing is deleted.
   perform pg_temp.espera_error('update public.challenge_stamps set earned_on = ''2020-01-01''', '42501');
-  update public.challenge_stamps set seen_at = now() where challenge_id = 'finish_one';
+  update public.challenge_stamps set seen_at = now() where challenge_id = cur_ch;
   get diagnostics n = row_count;
   assert n = 1, 'e) A marcó ' || n || ' sellos';
   perform pg_temp.espera_error('delete from public.challenge_stamps', '42501');
@@ -102,17 +118,17 @@ begin
   get diagnostics n = row_count;
   assert n = 0, 'a) B marcó ' || n || ' sellos de A';
   perform pg_temp.espera_error(format(
-    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, ''finish_one'')', a, cur), '42501');
+    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, %L)', a, cur, cur_ch), '42501');
 
   -- b) C, without the feature, cannot sign up.
   perform pg_temp.como(c);
   perform pg_temp.espera_error(format(
-    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, ''finish_one'')', c, cur), '42501');
+    'insert into public.challenge_enrollments (user_id, month, challenge_id) values (%L, %L, %L)', c, cur, cur_ch), '42501');
 
   -- g) Counts only, for the admin.
   perform pg_temp.como(adm);
   select enrolled into n from public.admin_challenge_months(cur, cur);
-  assert n = 1, 'g) el admin ve ' || n || ' inscritos';
+  assert n = base + 1, 'g) el admin ve ' || n || ' inscritos, esperaba ' || (base + 1);
 
   -- f) No session reads nothing and calls nothing.
   perform pg_temp.como(null);

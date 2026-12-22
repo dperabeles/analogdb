@@ -54,7 +54,7 @@ begin
   -- b) rolls_flat carries the category.
   pa := (select id from public.places where apple_id = 'apple-beach');
   update public.rolls set place_ids = array[pa] where id = ra;
-  select "PLACES" into j from public.rolls_flat where "ID" = ra;
+  select "PLACES" into j from public.rolls_flat where id = ra;
   assert j -> 0 ->> 'category' = 'beach', 'b) PLACES sin categoría: ' || j::text;
 
   -- c) Filling: only the caller's, only empty, only while still the same.
