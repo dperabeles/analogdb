@@ -52,6 +52,37 @@ begin
       insert into public.roll_exposures (roll_id, frame_number, apertura) values (r, 1, 'f/8');
     exception when others then res := res || 'fotograma: ' || sqlerrm || '; ';
     end;
+    -- A frame's location with its country, by a plain write as the outbox
+    -- does; removing the location without naming the country (older builds)
+    -- clears it. A place picked with its Apple category shows it in
+    -- rolls_flat."PLACES".
+    begin
+      update public.roll_exposures
+         set location_lat = 20.21167, location_lng = -87.46583, location_source = 'map',
+             location_at = now(), location_country_code = 'MX'
+       where roll_id = r and frame_number = 1;
+      if (select location_country_code from public.roll_exposures where roll_id = r and frame_number = 1)
+         is distinct from 'MX' then
+        res := res || 'país del fotograma no se guardó; ';
+      end if;
+      update public.roll_exposures
+         set location_lat = null, location_lng = null, location_source = null, location_at = null
+       where roll_id = r and frame_number = 1;
+      if (select location_country_code from public.roll_exposures where roll_id = r and frame_number = 1)
+         is not null then
+        res := res || 'el país sobrevivió a la ubicación; ';
+      end if;
+      update public.rolls
+         set place_ids = array[public.place_from_map(p_lang => 'es', p_name => 'ZZ Playa',
+               p_area => null, p_lat => 20.2, p_lng => -87.4, p_country_code => 'MX',
+               p_apple_id => 'zz-smoke-apple', p_category => 'beach')]
+       where id = r;
+      if (select "PLACES" -> 0 ->> 'category' from public.rolls_flat where id = r)
+         is distinct from 'beach' then
+        res := res || 'PLACES sin categoría; ';
+      end if;
+    exception when others then res := res || 'categoría y país: ' || sqlerrm || '; ';
+    end;
     -- What the web and the app read: the flat view, by the "#" code.
     begin
       select count(*) into n from public.rolls_flat where "#" = 'ZZ-SMOKE';
