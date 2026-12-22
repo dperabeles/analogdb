@@ -14,7 +14,8 @@
 --
 -- landmarks: one row per site of a public list (world capitals, the New
 -- Seven Wonders, the sites of the ancient wonders, postcard places, World
--- Cup stadiums). Coordinates from Wikidata (CC0) or set by hand where it had
+-- Cup stadiums: finals still standing, the 2026 venues, Mexico 1970 and
+-- 1986). Coordinates from Wikidata (CC0) or set by hand where it had
 -- none. The same for every account, readable by signed-in accounts and
 -- written only by migrations. It holds no account data.
 
@@ -460,20 +461,18 @@ insert into public.landmarks (list, site_key, name_es, name_en, lat, lng, radius
   ('postcard', 'trevi_fountain', 'Fontana di Trevi', 'Trevi Fountain', 41.90093, 12.48331, 200, 'IT'),
   ('postcard', 'uluru', 'Uluru', 'Uluru', -25.345, 131.03611, 5000, 'AU');
 
--- world_cup: 43 sites
+-- world_cup: 42 sites
 insert into public.landmarks (list, site_key, name_es, name_en, lat, lng, radius_m, country_code) values
-  ('world_cup', 'allianz_arena', 'Allianz Arena', 'Allianz Arena', 48.21878, 11.62475, 500, 'DE'),
   ('world_cup', 'arrowhead', 'Arrowhead Stadium', 'Arrowhead Stadium', 39.04889, -94.48389, 500, 'US'),
   ('world_cup', 'att_stadium', 'AT&T Stadium', 'AT&T Stadium', 32.74769, -97.09288, 500, 'US'),
   ('world_cup', 'azteca', 'Estadio Azteca', 'Estadio Azteca', 19.30306, -99.15056, 500, 'MX'),
   ('world_cup', 'bc_place', 'BC Place', 'BC Place', 49.27667, -123.11194, 500, 'CA'),
   ('world_cup', 'bernabeu', 'Estadio Santiago Bernabéu', 'Santiago Bernabéu Stadium', 40.45306, -3.68835, 500, 'ES'),
   ('world_cup', 'bmo_field', 'BMO Field', 'BMO Field', 43.63278, -79.41861, 500, 'CA'),
-  ('world_cup', 'camp_nou', 'Camp Nou', 'Camp Nou', 41.38083, 2.12278, 500, 'ES'),
   ('world_cup', 'centenario', 'Estadio Centenario', 'Estadio Centenario', -34.89444, -56.15278, 500, 'UY'),
-  ('world_cup', 'colombes', 'Estadio Yves-du-Manoir', 'Stade Yves-du-Manoir', 48.9298, 2.2481, 500, 'FR'),
+  ('world_cup', 'colombes', 'Estadio Yves-du-Manoir', 'Stade Yves-du-Manoir', 48.93145, 2.24961, 500, 'FR'),
   ('world_cup', 'estadio_akron', 'Estadio Akron', 'Estadio Akron', 20.68167, -103.46278, 500, 'MX'),
-  ('world_cup', 'estadio_bbva', 'Estadio BBVA', 'Estadio BBVA', 25.669, -100.2445, 500, 'MX'),
+  ('world_cup', 'estadio_bbva', 'Estadio BBVA', 'Estadio BBVA', 25.67017, -100.2437, 500, 'MX'),
   ('world_cup', 'estadio_corregidora', 'Estadio Corregidora', 'Estadio Corregidora', 20.57778, -100.36639, 500, 'MX'),
   ('world_cup', 'estadio_cuauhtemoc', 'Estadio Cuauhtémoc', 'Estadio Cuauhtémoc', 19.07806, -98.16444, 500, 'MX'),
   ('world_cup', 'estadio_jalisco', 'Estadio Jalisco', 'Estadio Jalisco', 20.705, -103.32814, 500, 'MX'),
@@ -491,17 +490,18 @@ insert into public.landmarks (list, site_key, name_es, name_en, lat, lng, radius
   ('world_cup', 'mercedes_benz_atlanta', 'Mercedes-Benz Stadium', 'Mercedes-Benz Stadium', 33.75528, -84.40083, 500, 'US'),
   ('world_cup', 'metlife', 'MetLife Stadium', 'MetLife Stadium', 40.81361, -74.07444, 500, 'US'),
   ('world_cup', 'monumental', 'Estadio Monumental', 'Estadio Monumental', -34.5453, -58.4498, 500, 'AR'),
-  ('world_cup', 'nemesio_diez', 'Estadio Nemesio Díez', 'Estadio Nemesio Díez', 19.2878, -99.6664, 500, 'MX'),
+  ('world_cup', 'nemesio_diez', 'Estadio Nemesio Díez', 'Estadio Nemesio Díez', 19.28729, -99.66679, 500, 'MX'),
+  ('world_cup', 'neza_86', 'Estadio Neza 86', 'Estadio Neza 86', 19.40583, -98.98694, 500, 'MX'),
   ('world_cup', 'nrg', 'NRG Stadium', 'NRG Stadium', 29.6847, -95.4107, 500, 'US'),
   ('world_cup', 'olimpico_universitario', 'Estadio Olímpico Universitario', 'Estadio Olímpico Universitario', 19.33193, -99.19211, 500, 'MX'),
   ('world_cup', 'olympiastadion_berlin', 'Estadio Olímpico de Berlín', 'Olympiastadion', 52.51472, 13.23944, 500, 'DE'),
   ('world_cup', 'olympiastadion_munich', 'Estadio Olímpico de Múnich', 'Olympiastadion Munich', 48.17306, 11.54667, 500, 'DE'),
   ('world_cup', 'rose_bowl', 'Rose Bowl', 'Rose Bowl', 34.16139, -118.1675, 500, 'US'),
-  ('world_cup', 'san_siro', 'Estadio Giuseppe Meazza', 'San Siro', 45.47806, 9.12389, 500, 'IT'),
   ('world_cup', 'soccer_city', 'Soccer City', 'FNB Stadium', -26.23481, 27.98238, 500, 'ZA'),
   ('world_cup', 'sofi', 'SoFi Stadium', 'SoFi Stadium', 33.9504, -118.338, 500, 'US'),
   ('world_cup', 'stade_de_france', 'Stade de France', 'Stade de France', 48.92444, 2.36, 500, 'FR'),
   ('world_cup', 'stadio_olimpico', 'Estadio Olímpico de Roma', 'Stadio Olimpico', 41.93389, 12.45472, 500, 'IT'),
+  ('world_cup', 'tres_de_marzo', 'Estadio Tres de Marzo', 'Estadio Tres de Marzo', 20.69389, -103.41611, 500, 'MX'),
   ('world_cup', 'wankdorf', 'Stadion Wankdorf', 'Stadion Wankdorf', 46.96278, 7.465, 500, 'CH'),
   ('world_cup', 'wembley', 'Estadio de Wembley', 'Wembley Stadium', 51.55556, -0.27944, 500, 'GB'),
   ('world_cup', 'yokohama', 'Estadio Internacional de Yokohama', 'International Stadium Yokohama', 35.51004, 139.60625, 500, 'JP');
