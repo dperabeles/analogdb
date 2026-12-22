@@ -1,6 +1,6 @@
 # Aviso de Privacidad — Analog Archive
 
-**Última actualización:** 15 de diciembre de 2026 · en vigor desde el 15 de diciembre de 2026
+**Última actualización:** 22 de diciembre de 2026 · en vigor desde el 22 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -38,14 +38,15 @@ Si tienes preguntas sobre este aviso o sobre cómo manejamos tus datos, puedes e
 Los datos que ingresas voluntariamente al catalogar tus rollos de fotografía:
 
 - **Rollos:** film, formato físico (35mm, 120, Super 8, 16mm, 110, Large Format), ISO, fechas (cargado, expuesto, enviado a revelar, revelado), push/pull, rating, notas, lugares (ver abajo), tipos de fotografía, tags, y la cuenta de fotogramas que llevas
-- **Lugares:** el nombre de cada lugar de tus rollos. Si lo eliges de las sugerencias de Apple Maps, guardamos también sus coordenadas, su país y región, su nombre en los idiomas en que usas la app y, cuando Apple lo da, su identificador. Son las de la ciudad o el sitio que eliges, nunca las de dónde estás. Solo los ves tú
-- **Ubicación de fotogramas:** si la agregas, el punto (latitud y longitud), su precisión, cómo se obtuvo (tu teléfono, el mapa o copiada de otro fotograma), cuándo se guardó y la dirección que Apple da para ese punto. Solo la ves tú
+- **Lugares:** el nombre de cada lugar de tus rollos. Si lo eliges de las sugerencias de Apple Maps, guardamos también sus coordenadas, su país y región, su nombre en los idiomas en que usas la app y, cuando Apple los da, su identificador y su tipo (por ejemplo, museo o parque). Son las de la ciudad o el sitio que eliges, nunca las de dónde estás. Solo los ves tú
+- **Ubicación de fotogramas:** si la agregas, el punto (latitud y longitud), su precisión, cómo se obtuvo (tu teléfono, el mapa o copiada de otro fotograma), cuándo se guardó y la dirección y el país que Apple da para ese punto. Solo la ves tú
 - **Cámaras:** fabricante, modelo, formato soportado y, en cámaras de 120, el tamaño del negativo; tipo, montura, si la sigues teniendo, fecha de adquisición y, si quieres, su número de serie
 - **Lentes:** montura, distancia focal, apertura máxima y, si quieres, su número de serie
 - **Inventario y costos (opcional):** si decides usarlos, guardamos el film que compras y aún no usas (film, formato, cantidad y caducidad impresa), el precio por unidad, la moneda y la fecha de cada compra; lo que pagaste por revelar y escanear cada rollo (importe, moneda, fecha y laboratorio); el precio y la fecha de compra de tus cámaras y lentes; y tu moneda predeterminada. Son datos que capturas tú, solo los ves tú y no los compartimos con nadie
 - **Ajustes por fotograma:** apertura, velocidad, indicadores de flash/blanco-y-negro/trípode, notas por frame (hasta 100 por rollo)
 - **Contribuciones a catálogos comunitarios:** entradas que agregues a los catálogos compartidos de films y laboratorios (`film_stocks`, `labs`). Un film que no está en el catálogo queda **privado**: solo tú lo ves y lo usas hasta que un administrador lo revisa. Si lo aprueba, pasa al catálogo compartido y se une con las copias del mismo nombre que hayan creado otras cuentas; tus rollos siguen apuntando a él. Si lo rechaza, sigue siendo solo tuyo
 - **Avisos del buzón:** una vez al día, a partir de las 08:00 de tu zona horaria, el servidor revisa tu archivo para dejarte recordatorios en el buzón de la app, por ejemplo rollos por revelar o datos que le faltan a un rollo o a un equipo. Solo lo hace si ya abriste el buzón alguna vez. Guardamos qué avisos te mostramos y cuáles ya viste. La revisión ocurre dentro de nuestra base de datos y no se envía a nadie
+- **Logros y retos:** la app calcula tus logros en tu teléfono a partir de tu archivo. Para los logros de lugares usa los lugares de tus rollos y la ubicación de tus fotogramas, y los compara en tu teléfono con listas públicas de sitios (por ejemplo, los de Patrimonio de la Humanidad) que descarga de nuestro servidor; ni tus lugares ni tus puntos salen de tu teléfono para eso. Guardamos los logros que ganas (cuál, qué rango y la fecha en que lo cumpliste), cuándo viste cada aviso, los tres que eliges destacar en tu perfil, los retos mensuales a los que te apuntas (el mes y cuándo te apuntaste) y los sellos de reto que ganas. Solo los ves tú, entran en la exportación de tu cuenta y se borran con ella
 
 ### 2.4 · Datos del dispositivo (solo app móvil)
 
@@ -102,7 +103,7 @@ Compartimos datos limitados con los siguientes **proveedores de servicio** (proc
 - **Vercel** — hosting del sitio web. Recibe requests HTTP de tu navegador
 - **Apple** — solo cuando usas Sign in with Apple. Apple recibe que abriste sesión en Analog Archive y nos devuelve un identificador anónimo. Nosotros no compartimos tu contenido con Apple
 - **Google** — solo cuando usas Sign in with Google. Aplican las mismas restricciones
-- **Apple Maps** — solo en la app de iOS, cuando buscas un lugar o ubicas un fotograma: lo que escribes en el buscador de lugares se envía a Apple desde tu teléfono para sugerirte lugares, y la app le pide a Apple el nombre de tus lugares en el idioma de la app. Cuando mueves el pin de un fotograma en el mapa o tocas «Donde estoy», la app envía ese punto a Apple desde tu teléfono para obtener su dirección. Apple no recibe tu cuenta ni tus rollos
+- **Apple Maps** — solo en la app de iOS, cuando buscas un lugar o ubicas un fotograma: lo que escribes en el buscador de lugares se envía a Apple desde tu teléfono para sugerirte lugares, y la app le pide a Apple el nombre de tus lugares en el idioma de la app. Cuando mueves el pin de un fotograma en el mapa o tocas «Donde estoy», la app envía ese punto a Apple desde tu teléfono para obtener su dirección. Si usas los logros, la app también completa, una sola vez y desde tu teléfono, los lugares y fotogramas que guardaste antes y no tienen país o tipo: le envía a Apple sus coordenadas para obtenerlos. Apple no recibe tu cuenta ni tus rollos
 
 Todos estos proveedores tienen **Data Processing Agreements (DPAs)** con Standard Contractual Clauses (SCCs) aprobadas por la Comisión Europea para transferencias internacionales (ver sección 11).
 
@@ -132,7 +133,7 @@ Todos estos proveedores tienen **Data Processing Agreements (DPAs)** con Standar
 Bajo la **Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP)** de México y prácticas internacionales (GDPR, CCPA, etc.), tienes los siguientes derechos:
 
 ### 6.1 · Acceder a tus datos
-Desde la app móvil o web: `Cuenta → Exportar → Descargar JSON`. Recibes un archivo con todos tus rollos, cámaras, lentes, exposiciones, inventario, costos, avisos del buzón y metadata.
+Desde la app móvil o web: `Cuenta → Exportar → Descargar JSON`. Recibes un archivo con todos tus rollos, cámaras, lentes, exposiciones, inventario, costos, avisos del buzón, logros, retos y metadata.
 
 ### 6.2 · Corregir tus datos
 Cualquier campo es editable en cualquier momento desde la app.
@@ -141,7 +142,7 @@ Cualquier campo es editable en cualquier momento desde la app.
 Desde la app móvil o web: `Cuenta → Eliminar cuenta`. La operación es **irreversible**. Se purgan:
 
 - Todos tus rollos, cámaras, lentes, exposiciones, notas, tags
-- Tu inventario, tus costos y tus avisos del buzón
+- Tu inventario, tus costos, tus avisos del buzón, tus logros y tus retos
 - Las copias de lo que habías borrado
 - Tu perfil y credenciales
 - Tu vinculación con Apple/Google (no afecta tu cuenta en esos servicios)
@@ -216,7 +217,7 @@ Bajo la **California Consumer Privacy Act** y **California Privacy Rights Act**,
 - Opt-out de la venta o sharing de información — **no vendemos ni compartimos información para publicidad cross-context**
 
 **Global Privacy Control (GPC).** Si tu navegador envía la señal `Sec-GPC: 1`, la reconocemos y la respetamos automáticamente: no hace falta que hagas nada más. Como no vendemos ni compartimos datos para publicidad, el resultado práctico es el mismo para todo el mundo — pero la señal queda registrada y cualquier herramienta que integremos en el futuro la respetará desde el primer día.
-- Limitar el uso de sensitive personal information — **la única que podemos tener es la ubicación precisa de un fotograma, cuando tú la agregas**, y la usamos solo para mostrártela en tus rollos: no inferimos nada de ti con ella ni la compartimos
+- Limitar el uso de sensitive personal information — **la única que podemos tener es la ubicación precisa de un fotograma, cuando tú la agregas**, y la usamos solo para mostrártela en tus rollos y para calcular en tu teléfono tus logros de lugares: no inferimos nada más de ti con ella ni la compartimos
 - No discriminación por ejercer estos derechos
 - Designar un agente autorizado para ejercer estos derechos en tu nombre
 
