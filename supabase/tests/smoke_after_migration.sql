@@ -160,6 +160,22 @@ begin
                               'public.challenge_stamps'::regclass) and not relrowsecurity) then
       res := res || 'retos sin RLS; ';
     end if;
+    if exists (select 1 from pg_class
+                where oid in ('public.challenge_periods'::regclass, 'public.challenge_period_enrollments'::regclass)
+                  and not relrowsecurity) then
+      res := res || 'retos de temporada sin RLS; ';
+    end if;
+    if has_table_privilege('anon', 'public.challenge_periods', 'select')
+       or has_table_privilege('anon', 'public.challenge_period_enrollments', 'select') then
+      res := res || 'anon lee retos de temporada; ';
+    end if;
+    if exists (select 1 from public.challenge_stamps s
+                where app_private.challenge_kind(s.challenge_id) in ('season', 'annual')
+                  and not exists (select 1 from public.challenge_period_enrollments e
+                                   where e.user_id = s.user_id and e.challenge_id = s.challenge_id
+                                     and e.period = s.period)) then
+      res := res || 'sellos de temporada o anuales sin inscripción; ';
+    end if;
     if has_table_privilege('anon', 'public.challenge_enrollments', 'select')
        or has_table_privilege('anon', 'public.challenge_stamps', 'select')
        or has_table_privilege('anon', 'public.challenge_months', 'select') then
@@ -183,6 +199,8 @@ begin
     if n <> 0 then res := res || 'challenge_enrollments ve ' || n || ' filas; '; end if;
     select count(*) into n from public.challenge_stamps;
     if n <> 0 then res := res || 'challenge_stamps ve ' || n || ' filas; '; end if;
+    select count(*) into n from public.challenge_period_enrollments;
+    if n <> 0 then res := res || 'challenge_period_enrollments ve ' || n || ' filas; '; end if;
     execute 'reset role';
   exception when others then res := res || 'retos: ' || sqlerrm || '; ';
   end;

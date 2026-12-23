@@ -1,6 +1,6 @@
 -- Challenges, second batch, and the public lists of places: the new ids and
--- their months, season stamps (no sign-up, a started season, private per
--- account), and landmarks readable by signed-in accounts only and written by
+-- their months, season stamps (they need a sign-up since
+-- challenge_period_signups, private per account), and landmarks readable by signed-in accounts only and written by
 -- nobody through the API. Run inside BEGIN / ROLLBACK after
 -- film_inventory_helpers.sql, also immediately after applying the migration.
 -- Synthetic accounts only.
@@ -30,24 +30,23 @@ begin
   assert public.month_challenge('2030-04-01') is null, 'a) abril no tiene reto con fecha';
   assert public.month_challenge('2030-12-01') = 'navidad', 'a) diciembre sigue';
 
-  -- b) Season stamps: no sign-up, a season that has started, from 2000.
+  -- b) Season and annual stamps: none without a sign-up (since
+  -- challenge_period_signups), nor in another account's name.
   perform pg_temp.como(a);
-  insert into public.challenge_stamps (user_id, challenge_id, period, earned_on)
-  values (a, 'season_films', (yr - 1) || '-E4', current_date);
-  insert into public.challenge_stamps (user_id, challenge_id, period, earned_on)
-  values (a, 'loyal_ten', (yr - 1)::text, current_date);
   perform pg_temp.espera_error(format(
-    'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''season_sampler'', %L, current_date)',
-    a, (yr + 1) || '-E1'), '42501');
+    'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''season_films'', %L, current_date)',
+    a, (yr - 1) || '-E4'), '42501');
+  perform pg_temp.espera_error(format(
+    'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''loyal_ten'', %L, current_date)',
+    a, (yr - 1)::text), '42501');
   perform pg_temp.espera_error(format(
     'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''season_sampler'', ''1999-E4'', current_date)',
     a), '42501');
-  -- Nor in another account's name.
   perform pg_temp.espera_error(format(
     'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''season_films'', %L, current_date)',
     b, (yr - 1) || '-E3'), '42501');
   select count(*) into n from public.challenge_stamps;
-  assert n = 2, 'b) A ve ' || n || ' sellos, esperaba 2';
+  assert n = 0, 'b) A ve ' || n || ' sellos, esperaba 0';
   -- The shape of a season period is checked by the table itself, without RLS.
   perform pg_temp.yo();
   perform pg_temp.espera_error(format(
