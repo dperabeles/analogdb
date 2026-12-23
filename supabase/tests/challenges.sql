@@ -22,6 +22,9 @@ begin
   c := pg_temp.inv_user('chc');
   adm := pg_temp.inv_user('chadm');
   update public.user_roles set role = 'admin' where user_id = adm;
+  -- The feature may be open to everyone in a real database; here only A and
+  -- B have it, so C shows the account without it (rolled back with the rest).
+  update app_private.feature_flags set enabled_for_everyone = false where feature = 'achievements';
   started := exists (select 1 from public.challenge_months where month = cur)
           or exists (select 1 from public.challenge_enrollments where month = cur);
   select count(*) into base from public.challenge_enrollments where month = cur;
@@ -84,10 +87,12 @@ begin
   perform pg_temp.espera_error(format(
     'insert into public.challenge_enrollments (user_id, month, challenge_id, enrolled_at) values (%L, ''2030-12-01'', ''push_two'', now())', a), '42501');
 
-  -- d) Stamps: monthly with its sign-up, annual for a started year.
+  -- d) Stamps: monthly with its sign-up; annual ones need theirs too
+  -- (challenge_period_signups.sql).
   insert into public.challenge_stamps (user_id, challenge_id, period, earned_on)
-  values (a, cur_ch, per, current_date),
-         (a, 'twelve_months', (yr - 1)::text, make_date(yr - 1, 12, 31));
+  values (a, cur_ch, per, current_date);
+  perform pg_temp.espera_error(format(
+    'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, ''twelve_months'', %L, current_date)', a, (yr - 1)::text), '42501');
   perform pg_temp.espera_error(format(
     'insert into public.challenge_stamps (user_id, challenge_id, period, earned_on) values (%L, %L, %L, current_date)', a, other_ch, per), '42501');
   perform pg_temp.espera_error(format(
