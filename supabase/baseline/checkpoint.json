@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-23",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "995de8e37aafde76a9ad22f1996d050a79311e67",
-  "latestMigration": "20261223010000_profile_edit_film_favorite_grant.sql",
+  "sourceBaseCommit": "1084e1a0a7be1a4c36242c3989e1bc03ccb41afc",
+  "latestMigration": "20261223020000_challenge_period_signups.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 526343,
-      "sha256": "03311e4c79be6b74b57da79697f3faa35bcc4b5eef897ca6c8b4de9d0fe32405"
+      "bytes": 537974,
+      "sha256": "8b6c81637737ba09a1dde92fdab71708d7e4a70e84601b772ad6bd90b0005224"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

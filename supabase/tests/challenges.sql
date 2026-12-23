@@ -22,6 +22,9 @@ begin
   c := pg_temp.inv_user('chc');
   adm := pg_temp.inv_user('chadm');
   update public.user_roles set role = 'admin' where user_id = adm;
+  -- The feature may be open to everyone in a real database; here only A and
+  -- B have it, so C shows the account without it (rolled back with the rest).
+  update app_private.feature_flags set enabled_for_everyone = false where feature = 'achievements';
   started := exists (select 1 from public.challenge_months where month = cur)
           or exists (select 1 from public.challenge_enrollments where month = cur);
   select count(*) into base from public.challenge_enrollments where month = cur;

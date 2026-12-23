@@ -21,6 +21,9 @@ begin
   c := pg_temp.inv_user('cpc');
   adm := pg_temp.inv_user('cpadm');
   update public.user_roles set role = 'admin' where user_id = adm;
+  -- The feature may be open to everyone in a real database; here only A and
+  -- B have it, so C shows the account without it (rolled back with the rest).
+  update app_private.feature_flags set enabled_for_everyone = false where feature = 'achievements';
   perform pg_temp.inv_member(a, 'achievements');
   perform pg_temp.inv_member(b, 'achievements');
 
