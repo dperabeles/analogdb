@@ -232,6 +232,26 @@ begin
   exception when others then res := res || 'listas grandes: ' || sqlerrm || '; ';
   end;
 
+  -- Editable name: only the save function writes display_name. anon cannot
+  -- call it, and an account cannot update any name directly, its own or not.
+  begin
+    if has_function_privilege('anon', 'public.save_my_profile_edit(boolean,text,text,bigint,bigint,bigint,text,timestamptz,text,text)', 'execute') then
+      res := res || 'anon guarda el perfil; ';
+    end if;
+    if not has_column_privilege('analog_profile_identity_executor', 'public.profiles', 'display_name', 'update') then
+      res := res || 'la función no puede guardar el nombre; ';
+    end if;
+    perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      update public.profiles set display_name = 'ZZ Directo' where user_id in (z.a, z.b);
+      res := res || 'una cuenta cambia el nombre directo; ';
+    exception when insufficient_privilege then null;
+    end;
+    execute 'reset role';
+  exception when others then res := res || 'nombre: ' || sqlerrm || '; ';
+  end;
+
   -- Delete, with its frame (the cascade must pass the mass-delete brake).
   perform set_config('request.jwt.claims', json_build_object('sub', z.a, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
