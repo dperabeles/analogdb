@@ -11503,6 +11503,14 @@ GRANT SELECT("id"),UPDATE("id") ON TABLE "public"."film_stocks" TO "analog_profi
 
 
 
+GRANT SELECT("status") ON TABLE "public"."film_stocks" TO "analog_profile_identity_executor";
+
+
+
+GRANT SELECT("created_by") ON TABLE "public"."film_stocks" TO "analog_profile_identity_executor";
+
+
+
 REVOKE ALL ON FUNCTION "app_private"."film_stock_snapshot"("f" "public"."film_stocks") FROM PUBLIC;
 
 
