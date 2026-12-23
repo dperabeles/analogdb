@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-22.
+-- Structure of production (public + app_private) captured 2026-12-23.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -3119,20 +3119,29 @@ $$;
 ALTER FUNCTION "app_private"."rolls_status_dates"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text" DEFAULT NULL::"text", "p_expected_display_name" "text" DEFAULT NULL::"text") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
     AS $$
 declare uid uuid; old_identity app_private.profile_identities%rowtype;
   old_prefs public.profile_preferences%rowtype; candidate text; normalized_bio text;
-  changed boolean; at_time timestamptz;
+  changed boolean; at_time timestamptz; old_name text; new_name text;
 begin
   uid := app_private.require_identity_session(true);
-  perform user_id from public.profiles where user_id=uid for update;
+  select display_name into old_name from public.profiles where user_id=uid for update;
   if not found then raise exception 'Profile session invalid' using errcode='P1006'; end if;
   select * into old_identity from app_private.profile_identities where user_id=uid for update;
   if p_expected_identity_revision is distinct from coalesce(old_identity.revision::text,'0') then
     raise exception 'Identity changed' using errcode='P1004';
+  end if;
+  if p_expected_display_name is not null and p_expected_display_name is distinct from old_name then
+    raise exception 'Name changed' using errcode='P1004';
+  end if;
+  if p_display_name is not null then
+    new_name := btrim(p_display_name);
+    if char_length(new_name) < 3 or char_length(new_name) > 20 or new_name ~ '[[:cntrl:]]' then
+      raise exception 'Name invalid' using errcode='P1007';
+    end if;
   end if;
   if p_change_username is null then raise exception 'Username invalid' using errcode='P1001'; end if;
   candidate := case when p_change_username then app_private.normalize_username(p_username_candidate)
@@ -3180,11 +3189,14 @@ begin
     values(uid,normalized_bio,p_favorite_film_stock_id,p_favorite_camera_id,p_favorite_lens_id)
     on conflict(user_id) do update set bio=excluded.bio,favorite_film_stock_id=excluded.favorite_film_stock_id,
       favorite_camera_id=excluded.favorite_camera_id,favorite_lens_id=excluded.favorite_lens_id;
+  if new_name is not null and new_name is distinct from old_name then
+    update public.profiles set display_name=new_name where user_id=uid;
+  end if;
   return app_private.read_profile_edit();
 end $$;
 
 
-ALTER FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) OWNER TO "analog_profile_identity_executor";
+ALTER FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") OWNER TO "analog_profile_identity_executor";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."signup_identity"() RETURNS "trigger"
@@ -7770,17 +7782,18 @@ end $$;
 ALTER FUNCTION "public"."review_lab"("p_lab_id" bigint, "p_decision" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) RETURNS "jsonb"
+CREATE OR REPLACE FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text" DEFAULT NULL::"text", "p_expected_display_name" "text" DEFAULT NULL::"text") RETURNS "jsonb"
     LANGUAGE "sql"
     SET "search_path" TO ''
     AS $$
   select app_private.save_profile_edit(p_change_username,p_username_candidate,p_bio,
     p_favorite_film_stock_id,p_favorite_camera_id,p_favorite_lens_id,
-    p_expected_identity_revision,p_expected_preferences_updated_at)
+    p_expected_identity_revision,p_expected_preferences_updated_at,
+    p_display_name,p_expected_display_name)
 $$;
 
 
-ALTER FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) OWNER TO "postgres";
+ALTER FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."set_default_currency"("p_currency" "text") RETURNS "void"
@@ -11821,8 +11834,8 @@ REVOKE ALL ON FUNCTION "app_private"."rolls_status_dates"() FROM PUBLIC;
 
 
 
-REVOKE ALL ON FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) TO "authenticated";
+REVOKE ALL ON FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "app_private"."save_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") TO "authenticated";
 
 
 
@@ -12010,7 +12023,7 @@ GRANT SELECT("user_id"),UPDATE("user_id") ON TABLE "public"."profiles" TO "analo
 
 
 
-GRANT SELECT("display_name") ON TABLE "public"."profiles" TO "analog_profile_identity_executor";
+GRANT SELECT("display_name"),UPDATE("display_name") ON TABLE "public"."profiles" TO "analog_profile_identity_executor";
 
 
 
@@ -12481,9 +12494,9 @@ GRANT ALL ON FUNCTION "public"."review_lab"("p_lab_id" bigint, "p_decision" "tex
 
 
 
-REVOKE ALL ON FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
-GRANT ALL ON FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone) TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."save_my_profile_edit"("p_change_username" boolean, "p_username_candidate" "text", "p_bio" "text", "p_favorite_film_stock_id" bigint, "p_favorite_camera_id" bigint, "p_favorite_lens_id" bigint, "p_expected_identity_revision" "text", "p_expected_preferences_updated_at" timestamp with time zone, "p_display_name" "text", "p_expected_display_name" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 

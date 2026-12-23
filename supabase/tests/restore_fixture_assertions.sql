@@ -57,7 +57,7 @@ begin
     and not rolcreaterole and not rolcreatedb and not rolreplication), 'Restricted executor role';
   assert not has_schema_privilege('analog_profile_identity_executor','app_private','CREATE'), 'Builder grant removed';
   assert not has_table_privilege('authenticated','app_private.username_claims','SELECT'), 'Registry private';
-  assert not has_function_privilege('anon','public.save_my_profile_edit(boolean,text,text,bigint,bigint,bigint,text,timestamptz)','EXECUTE'), 'Anonymous writer denied';
+  assert not has_function_privilege('anon','public.save_my_profile_edit(boolean,text,text,bigint,bigint,bigint,text,timestamptz,text,text)','EXECUTE'), 'Anonymous writer denied';
   assert not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relkind in ('r','p') and not c.relrowsecurity), 'Application tables retain RLS';
   -- Some app_private tables have no RLS in production; they must stay out of
