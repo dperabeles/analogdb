@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-23.
+-- Structure of production (public + app_private) captured 2026-12-24.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -565,6 +565,7 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_kind"("p_id" "text") RETURNS
     when 'loyal_ten' then 'annual'
     when 'globetrotter' then 'annual'
     when 'no_camera_left' then 'annual'
+    when 'annual_goal' then 'goal'
   end
 $$;
 
@@ -572,7 +573,7 @@ $$;
 ALTER FUNCTION "app_private"."challenge_kind"("p_id" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, season, annual), or null for an unknown id.';
+COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, season, annual, goal), or null for an unknown id.';
 
 
 
@@ -685,6 +686,10 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uui
        where e.user_id = p_user and e.challenge_id = p_challenge
          and p_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
          and e.month = (p_period || '-01')::date)
+    when 'goal' then p_period ~ '^[0-9]{4}$' and exists (
+      select 1 from public.annual_film_goals g
+       where g.user_id = p_user and g.year = p_period::integer
+         and app_private.goal_created_in_year(g.created_at, g.year))
     else false
   end
 $_$;
@@ -693,7 +698,27 @@ $_$;
 ALTER FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: every stamp needs that period''s sign-up to that challenge.';
+COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: every stamp needs that period''s sign-up to that challenge; the Meta anual one, a goal for that year set within it.';
+
+
+
+CREATE OR REPLACE FUNCTION "app_private"."challenge_stamp_target_ok"("p_user" "uuid", "p_challenge" "text", "p_period" "text", "p_target" integer) RETURNS boolean
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $_$
+  select case when app_private.challenge_kind(p_challenge) = 'goal'
+    then p_period ~ '^[0-9]{4}$' and exists (
+      select 1 from public.annual_film_goals g
+       where g.user_id = p_user and g.year = p_period::integer
+         and g.target_rolls = p_target)
+    else p_target is null end
+$_$;
+
+
+ALTER FUNCTION "app_private"."challenge_stamp_target_ok"("p_user" "uuid", "p_challenge" "text", "p_period" "text", "p_target" integer) OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."challenge_stamp_target_ok"("p_user" "uuid", "p_challenge" "text", "p_period" "text", "p_target" integer) IS 'Whether a stamp''s goal_target is right: the account''s goal for that year for the Meta anual stamp, none for any other.';
 
 
 
@@ -1196,6 +1221,22 @@ $$;
 
 
 ALTER FUNCTION "app_private"."film_unit_expired"("p_expiration" "jsonb", "p_declared_fresh" boolean, "p_on" "date") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."goal_created_in_year"("p_created" timestamp with time zone, "p_year" integer) RETURNS boolean
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select p_created >= pg_catalog.make_timestamptz(p_year, 1, 1, 0, 0, 0, 'UTC') - interval '14 hours'
+     and p_created < pg_catalog.make_timestamptz(p_year + 1, 1, 1, 0, 0, 0, 'UTC') + interval '14 hours'
+$$;
+
+
+ALTER FUNCTION "app_private"."goal_created_in_year"("p_created" timestamp with time zone, "p_year" integer) OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "app_private"."goal_created_in_year"("p_created" timestamp with time zone, "p_year" integer) IS 'Whether a Meta anual was set within its own year in some time zone (UTC-12 to UTC+14).';
+
 
 
 CREATE OR REPLACE FUNCTION "app_private"."inactivity_delete_on"("p_last" timestamp with time zone) RETURNS "date"
@@ -8547,8 +8588,14 @@ CREATE TABLE IF NOT EXISTS "public"."challenge_stamps" (
     "earned_on" "date" NOT NULL,
     "seen_at" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "goal_target" integer,
     CONSTRAINT "challenge_stamps_challenge_check" CHECK (("app_private"."challenge_kind"("challenge_id") IS NOT NULL)),
-    CONSTRAINT "challenge_stamps_period_check" CHECK (((("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['monthly'::"text", 'dated'::"text"])) AND ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'annual'::"text") AND ("period" ~ '^[0-9]{4}$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'semester'::"text") AND ("period" ~ '^[0-9]{4}-H[12]$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'season'::"text") AND ("period" ~ '^[0-9]{4}-E[1-4]$'::"text"))))
+    CONSTRAINT "challenge_stamps_goal_target_check" CHECK (
+CASE
+    WHEN ("app_private"."challenge_kind"("challenge_id") = 'goal'::"text") THEN COALESCE((("goal_target" >= 1) AND ("goal_target" <= 9999)), false)
+    ELSE ("goal_target" IS NULL)
+END),
+    CONSTRAINT "challenge_stamps_period_check" CHECK (((("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['monthly'::"text", 'dated'::"text"])) AND ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['annual'::"text", 'goal'::"text"])) AND ("period" ~ '^[0-9]{4}$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'semester'::"text") AND ("period" ~ '^[0-9]{4}-H[12]$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'season'::"text") AND ("period" ~ '^[0-9]{4}-E[1-4]$'::"text"))))
 );
 
 
@@ -8556,6 +8603,10 @@ ALTER TABLE "public"."challenge_stamps" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."challenge_stamps" IS 'Private challenge stamps: the period met (YYYY-MM, YYYY-E1..E4 or YYYY), the day it was met and when its owner saw it.';
+
+
+
+COMMENT ON COLUMN "public"."challenge_stamps"."goal_target" IS 'For the Meta anual stamp only: the goal (films in the year) when it was met.';
 
 
 
@@ -11220,7 +11271,7 @@ CREATE POLICY "challenge_periods_select" ON "public"."challenge_periods" FOR SEL
 ALTER TABLE "public"."challenge_stamps" ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY "challenge_stamps_insert_own" ON "public"."challenge_stamps" FOR INSERT TO "authenticated" WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"()))) AND "app_private"."challenge_stamp_allowed"("user_id", "challenge_id", "period")));
+CREATE POLICY "challenge_stamps_insert_own" ON "public"."challenge_stamps" FOR INSERT TO "authenticated" WITH CHECK ((("user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT ('achievements'::"text" = ANY ("public"."my_features"()))) AND "app_private"."challenge_stamp_allowed"("user_id", "challenge_id", "period") AND "app_private"."challenge_stamp_target_ok"("user_id", "challenge_id", "period", "goal_target")));
 
 
 
@@ -12957,6 +13008,10 @@ GRANT INSERT("earned_on") ON TABLE "public"."challenge_stamps" TO "authenticated
 
 
 GRANT INSERT("seen_at"),UPDATE("seen_at") ON TABLE "public"."challenge_stamps" TO "authenticated";
+
+
+
+GRANT INSERT("goal_target") ON TABLE "public"."challenge_stamps" TO "authenticated";
 
 
 
