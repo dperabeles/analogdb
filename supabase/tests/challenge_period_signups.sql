@@ -15,6 +15,8 @@ declare
   cs_ch text;
   cy_ch text;
   other_cs text;
+  cs_free boolean;
+  cy_free boolean;
 begin
   a := pg_temp.inv_user('cpa');
   b := pg_temp.inv_user('cpb');
@@ -63,17 +65,23 @@ begin
   assert n = 3, 'b) admin_challenge_periods dio ' || n || ' periodos, esperaba 3';
   assert (select p.challenge_id from public.admin_challenge_periods(array['2031-E1']) p) is null,
     'b) un periodo sin elegir debería venir sin reto';
-  -- The current season and year, as they stand or chosen now.
-  if not exists (select 1 from public.challenge_period_enrollments where period = cs) then
+  -- The current season and year, as they stand or chosen now. Whether
+  -- somebody already signed up, and how many, is read as the runner: the
+  -- admin only sees its own sign-ups, and a real database may have others'.
+  perform pg_temp.yo();
+  cs_free := not exists (select 1 from public.challenge_period_enrollments where period = cs);
+  cy_free := not exists (select 1 from public.challenge_period_enrollments where period = cy);
+  select count(*) into base from public.challenge_period_enrollments where period = cs;
+  perform pg_temp.como(adm);
+  if cs_free then
     perform public.admin_set_period_challenge(cs, 'season_films');
   end if;
-  if not exists (select 1 from public.challenge_period_enrollments where period = cy) then
+  if cy_free then
     perform public.admin_set_period_challenge(cy, 'three_types');
   end if;
   cs_ch := public.period_challenge(cs);
   cy_ch := public.period_challenge(cy);
   other_cs := case when cs_ch = 'season_films' then 'season_sampler' else 'season_films' end;
-  select count(*) into base from public.challenge_period_enrollments where period = cs;
 
   -- c) Others cannot choose nor see the counts nor who chose.
   perform pg_temp.como(a);

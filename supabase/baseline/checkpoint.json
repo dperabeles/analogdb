@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-24",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "416989cc3d33372027530e8164d2525fe421c8f5",
-  "latestMigration": "20261224000000_goal_stamp.sql",
+  "sourceBaseCommit": "aa1244db21ea4b25829e4bae325b13038c1151bb",
+  "latestMigration": "20261224010000_country_challenges.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 540661,
-      "sha256": "6889b11fa6b44aa4561256157c4d95baa94cdc88ff2663887a89e8c703db2c9d"
+      "bytes": 541676,
+      "sha256": "17aa0cb2fccb70b57812087d93a380802e1b4c48833bc82c983ea7a34d929cc3"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

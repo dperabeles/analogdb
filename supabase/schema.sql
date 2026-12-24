@@ -519,6 +519,15 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") 
     when 'equinox_september' then 9
     when 'muertos' then 11
     when 'navidad' then 12
+    when 'mx_fiestas_patrias' then 9
+    when 'ar_primavera' then 9
+    when 'ar_independencia' then 7
+    when 'us_fourth_of_july' then 7
+    when 'us_halloween' then 10
+    when 'us_thanksgiving' then 11
+    when 'es_reyes' then 1
+    when 'es_san_juan' then 6
+    when 'gb_bonfire_night' then 11
   end
 $$;
 
@@ -526,7 +535,7 @@ $$;
 ALTER FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") IS 'The only month a dated challenge can be the monthly challenge of.';
+COMMENT ON FUNCTION "app_private"."challenge_fixed_month"("p_id" "text") IS 'The only month a dated challenge can be the monthly challenge of, and the month of a country challenge.';
 
 
 
@@ -566,6 +575,15 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_kind"("p_id" "text") RETURNS
     when 'globetrotter' then 'annual'
     when 'no_camera_left' then 'annual'
     when 'annual_goal' then 'goal'
+    when 'mx_fiestas_patrias' then 'country'
+    when 'ar_primavera' then 'country'
+    when 'ar_independencia' then 'country'
+    when 'us_fourth_of_july' then 'country'
+    when 'us_halloween' then 'country'
+    when 'us_thanksgiving' then 'country'
+    when 'es_reyes' then 'country'
+    when 'es_san_juan' then 'country'
+    when 'gb_bonfire_night' then 'country'
   end
 $$;
 
@@ -573,7 +591,7 @@ $$;
 ALTER FUNCTION "app_private"."challenge_kind"("p_id" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, season, annual, goal), or null for an unknown id.';
+COMMENT ON FUNCTION "app_private"."challenge_kind"("p_id" "text") IS 'Kind of a challenge id (monthly, dated, season, annual, goal, country), or null for an unknown id.';
 
 
 
@@ -686,6 +704,10 @@ CREATE OR REPLACE FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uui
        where e.user_id = p_user and e.challenge_id = p_challenge
          and p_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
          and e.month = (p_period || '-01')::date)
+    when 'country' then case when p_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      then p_period >= '2027-01'
+           and substring(p_period from 6 for 2)::integer = app_private.challenge_fixed_month(p_challenge)
+      else false end
     when 'goal' then p_period ~ '^[0-9]{4}$' and exists (
       select 1 from public.annual_film_goals g
        where g.user_id = p_user and g.year = p_period::integer
@@ -698,7 +720,7 @@ $_$;
 ALTER FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: every stamp needs that period''s sign-up to that challenge; the Meta anual one, a goal for that year set within it.';
+COMMENT ON FUNCTION "app_private"."challenge_stamp_allowed"("p_user" "uuid", "p_challenge" "text", "p_period" "text") IS 'Whether an account may keep a stamp: every stamp needs that period''s sign-up to that challenge; the Meta anual one, a goal for that year set within it; a country one, only its own month from 2027 on.';
 
 
 
@@ -8595,7 +8617,7 @@ CASE
     WHEN ("app_private"."challenge_kind"("challenge_id") = 'goal'::"text") THEN COALESCE((("goal_target" >= 1) AND ("goal_target" <= 9999)), false)
     ELSE ("goal_target" IS NULL)
 END),
-    CONSTRAINT "challenge_stamps_period_check" CHECK (((("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['monthly'::"text", 'dated'::"text"])) AND ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['annual'::"text", 'goal'::"text"])) AND ("period" ~ '^[0-9]{4}$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'semester'::"text") AND ("period" ~ '^[0-9]{4}-H[12]$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'season'::"text") AND ("period" ~ '^[0-9]{4}-E[1-4]$'::"text"))))
+    CONSTRAINT "challenge_stamps_period_check" CHECK (((("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['monthly'::"text", 'dated'::"text", 'country'::"text"])) AND ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = ANY (ARRAY['annual'::"text", 'goal'::"text"])) AND ("period" ~ '^[0-9]{4}$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'semester'::"text") AND ("period" ~ '^[0-9]{4}-H[12]$'::"text")) OR (("app_private"."challenge_kind"("challenge_id") = 'season'::"text") AND ("period" ~ '^[0-9]{4}-E[1-4]$'::"text"))))
 );
 
 
