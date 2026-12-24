@@ -182,8 +182,16 @@ begin
       res := res || 'anon lee retos; ';
     end if;
     if app_private.challenge_kind('navidad') is distinct from 'dated'
-       or app_private.challenge_kind('twelve_months') is distinct from 'annual' then
+       or app_private.challenge_kind('twelve_months') is distinct from 'annual'
+       or app_private.challenge_kind('us_thanksgiving') is distinct from 'country' then
       res := res || 'catálogo de retos incompleto; ';
+    end if;
+    if exists (select 1 from public.challenge_stamps s
+                where app_private.challenge_kind(s.challenge_id) = 'country'
+                  and (s.period < '2027-01'
+                       or substring(s.period from 6 for 2)::integer
+                          <> app_private.challenge_fixed_month(s.challenge_id))) then
+      res := res || 'sellos de país fuera de su mes; ';
     end if;
     if not exists (select 1 from pg_class where oid = 'public.rolls_flat'::regclass
                     and array_to_string(reloptions, ',') like '%security_invoker=true%') then
