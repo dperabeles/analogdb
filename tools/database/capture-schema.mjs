@@ -33,6 +33,8 @@ export function scanPublicCapture(text, { seedRows = false } = {}) {
     else if (!SEED_TABLES.has(name)) problems.push(`seed row in ${name}`);
   }
   for (const email of text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []) {
+    // A local part of only % is a SQL LIKE pattern for a whole domain, never a person.
+    if (email.startsWith('%@')) continue;
     if (!/@example\.(invalid|com)$/i.test(email)) problems.push(`email address ${email}`);
   }
   for (const uuid of text.match(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi) ?? []) {

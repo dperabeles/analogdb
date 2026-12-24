@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-24",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "aa1244db21ea4b25829e4bae325b13038c1151bb",
-  "latestMigration": "20261224010000_country_challenges.sql",
+  "sourceBaseCommit": "a32196ad8dde677944c36d694572d8bec31b2382",
+  "latestMigration": "20261224020000_apple_sign_in_identity.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 541676,
-      "sha256": "17aa0cb2fccb70b57812087d93a380802e1b4c48833bc82c983ea7a34d929cc3"
+      "bytes": 543803,
+      "sha256": "367904958bd505c2baf649a2f7b8c595d1858a70192193af392b0ecf7d469a26"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
