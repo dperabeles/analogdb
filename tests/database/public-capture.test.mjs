@@ -52,6 +52,13 @@ test('the committed capture is clean', async () => {
   assert.deepEqual(scanPublicCapture(seed, { seedRows: true }), []);
 });
 
+test('a LIKE pattern that matches a whole mail domain is not an address', () => {
+  assert.deepEqual(scanPublicCapture("select 1 where e like '%@privaterelay.appleid.com';\n"), []);
+  for (const bad of ["'a%@privaterelay.appleid.com'", "'%a@privaterelay.appleid.com'", "'_@privaterelay.appleid.com'"]) {
+    assert.ok(scanPublicCapture(`select ${bad};\n`).some((p) => /email address/.test(p)), bad);
+  }
+});
+
 test('seed rows are allowed only in the operational tables', () => {
   assert.deepEqual(scanPublicCapture("insert into app_private.feature_flags(feature) values ('x');\n", { seedRows: true }), []);
   assert.ok(scanPublicCapture("insert into public.profiles(id) values (1);\n", { seedRows: true }).length > 0);
