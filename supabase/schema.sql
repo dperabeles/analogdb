@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-24.
+-- Structure of production (public + app_private) captured 2026-12-25.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -2196,6 +2196,41 @@ $$;
 ALTER FUNCTION "app_private"."iso_at_thirds"("p_iso" integer, "p_thirds" integer) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."lens_adapted_mounts"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_name text;
+  v_live text;
+  v_own text;
+  v_out text[] := '{}';
+begin
+  if cardinality(new.adapted_mounts) > 200 then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  v_own := app_private.manufacturer_key(
+    coalesce(app_private.lens_mount_named(new.mount), new.mount));
+  foreach v_name in array coalesce(new.adapted_mounts, '{}') loop
+    v_live := app_private.lens_mount_named(v_name);
+    if v_live is null then
+      raise exception 'invalid_input' using errcode = 'P1103';
+    end if;
+    if v_live <> all (v_out)
+       and app_private.manufacturer_key(v_live) not in (v_own, 'lenteintegrado') then
+      v_out := v_out || v_live;
+    end if;
+  end loop;
+  -- A null list is left for the column to refuse.
+  if new.adapted_mounts is not null then new.adapted_mounts := v_out; end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_adapted_mounts"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "app_private"."lens_mount_live"("p_id" bigint) RETURNS bigint
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -2215,6 +2250,23 @@ $$;
 
 
 ALTER FUNCTION "app_private"."lens_mount_live"("p_id" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_mount_named"("p_name" "text") RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select live.name
+    from public.lens_mounts m
+    join public.lens_mounts live on live.id = app_private.lens_mount_live(m.id)
+   where app_private.manufacturer_key(p_name) <> ''
+     and app_private.manufacturer_key(m.name) = app_private.manufacturer_key(p_name)
+   order by (m.status = 'approved') desc, m.id
+   limit 1
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_mount_named"("p_name" "text") OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."lens_mounts" (
@@ -4289,6 +4341,7 @@ declare
   v_from public.lens_mounts;
   v_into public.lens_mounts;
   v_models bigint[];
+  v_lenses jsonb;
   v_change bigint;
 begin
   if p_from is null or p_into is null or p_from = p_into then
@@ -4306,11 +4359,25 @@ begin
   update public.camera_models set mount_id = p_into where mount_id = p_from;
   update public.lens_mounts set status = 'merged', merged_into = p_into where id = p_from;
   perform app_private.camera_models_follow(v_models);
+  -- The lenses used on it with an adapter: their trigger reads the merged
+  -- name as its target. Both lists are kept, so undoing leaves alone a list
+  -- its owner changed after.
+  with held as materialized (
+    select id, adapted_mounts as before from public.lenses
+     where v_from.name = any (adapted_mounts) for update
+  ), followed as (
+    update public.lenses l set adapted_mounts = held.before
+      from held where l.id = held.id
+    returning l.id, held.before, l.adapted_mounts as after
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'before', to_jsonb(before), 'after', to_jsonb(after)) order by id), '[]')
+    into v_lenses from followed;
   insert into public.catalog_changes
     (entity, entity_id, action, target_id, before, after, moved, changed_by)
   values ('lens_mount', p_from, 'merge', p_into, app_private.lens_mount_snapshot(v_from),
           app_private.lens_mount_snapshot((select m from public.lens_mounts m where m.id = p_from)),
-          jsonb_build_object('models', to_jsonb(v_models)), v_admin)
+          jsonb_build_object('models', to_jsonb(v_models), 'lenses', v_lenses), v_admin)
   returning id into v_change;
   return v_change;
 end;
@@ -4347,6 +4414,10 @@ begin
   update public.camera_models set mount_id = v_change.entity_id
    where mount_id = v_change.target_id and id = any (v_models);
   perform app_private.camera_models_follow(v_models);
+  update public.lenses l
+     set adapted_mounts = array(select jsonb_array_elements_text(x -> 'before'))
+    from jsonb_array_elements(coalesce(v_change.moved -> 'lenses', '[]')) x
+   where l.id = (x ->> 'id')::bigint and to_jsonb(l.adapted_mounts) = x -> 'after';
   update public.catalog_changes set undone_at = now(), undone_by = v_admin
    where id = p_change_id;
 end;
@@ -4384,6 +4455,9 @@ begin
   end;
   perform app_private.camera_models_follow(
     array(select id from public.camera_models where mount_id = p_id));
+  update public.lenses
+     set adapted_mounts = array_replace(adapted_mounts, v_before.name, v_name)
+   where v_before.name = any (adapted_mounts);
   insert into public.catalog_changes (entity, entity_id, action, before, after, changed_by)
   values ('lens_mount', p_id, 'edit', app_private.lens_mount_snapshot(v_before),
           app_private.lens_mount_snapshot(v_after), v_admin)
@@ -8869,6 +8943,7 @@ CREATE TABLE IF NOT EXISTS "public"."lenses" (
     "max_aperture_tele" numeric,
     "match_key" "text" NOT NULL,
     "serial_number" "text",
+    "adapted_mounts" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     CONSTRAINT "lenses_serial_number_check" CHECK ((("serial_number" IS NULL) OR (("char_length"("btrim"("serial_number")) >= 1) AND ("char_length"("btrim"("serial_number")) <= 64))))
 );
 
@@ -8885,6 +8960,10 @@ COMMENT ON COLUMN "public"."lenses"."match_key" IS 'Calculada por trigger (inclu
 
 
 COMMENT ON COLUMN "public"."lenses"."serial_number" IS 'Optional serial number the owner types; only the owner sees it (RLS). From 2026-11-25.';
+
+
+
+COMMENT ON COLUMN "public"."lenses"."adapted_mounts" IS 'Other mounts the owner uses this lens on with an adapter, by catalogue name. Only the owner sees it (RLS).';
 
 
 
@@ -10544,6 +10623,10 @@ CREATE OR REPLACE TRIGGER "labs_match_key_trg" BEFORE INSERT OR UPDATE OF "name"
 
 
 
+CREATE OR REPLACE TRIGGER "lenses_adapted_mounts" BEFORE INSERT OR UPDATE OF "adapted_mounts", "mount" ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "app_private"."lens_adapted_mounts"();
+
+
+
 CREATE OR REPLACE TRIGGER "lenses_gear_normalize" BEFORE INSERT OR UPDATE ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "public"."gear_normalize_lens"();
 
 
@@ -11993,7 +12076,15 @@ REVOKE ALL ON FUNCTION "app_private"."iso_at_thirds"("p_iso" integer, "p_thirds"
 
 
 
+REVOKE ALL ON FUNCTION "app_private"."lens_adapted_mounts"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "app_private"."lens_mount_live"("p_id" bigint) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_mount_named"("p_name" "text") FROM PUBLIC;
 
 
 

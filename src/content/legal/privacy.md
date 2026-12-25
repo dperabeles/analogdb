@@ -1,6 +1,6 @@
 # Aviso de Privacidad — Analog Archive
 
-**Última actualización:** 22 de diciembre de 2026 · en vigor desde el 22 de diciembre de 2026
+**Última actualización:** 25 de diciembre de 2026 · en vigor desde el 25 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -41,7 +41,7 @@ Los datos que ingresas voluntariamente al catalogar tus rollos de fotografía:
 - **Lugares:** el nombre de cada lugar de tus rollos. Si lo eliges de las sugerencias de Apple Maps, guardamos también sus coordenadas, su país y región, su nombre en los idiomas en que usas la app y, cuando Apple los da, su identificador y su tipo (por ejemplo, museo o parque). Son las de la ciudad o el sitio que eliges, nunca las de dónde estás. Solo los ves tú
 - **Ubicación de fotogramas:** si la agregas, el punto (latitud y longitud), su precisión, cómo se obtuvo (tu teléfono, el mapa o copiada de otro fotograma), cuándo se guardó y la dirección y el país que Apple da para ese punto. Solo la ves tú
 - **Cámaras:** fabricante, modelo, formato soportado y, en cámaras de 120, el tamaño del negativo; tipo, montura, si la sigues teniendo, fecha de adquisición y, si quieres, su número de serie
-- **Lentes:** montura, distancia focal, apertura máxima y, si quieres, su número de serie
+- **Lentes:** fabricante, modelo, montura y, si lo usas con adaptador, en qué otras monturas; distancia focal, apertura máxima, si lo sigues teniendo y, si quieres, su número de serie
 - **Inventario y costos (opcional):** si decides usarlos, guardamos el film que compras y aún no usas (film, formato, cantidad y caducidad impresa), el precio por unidad, la moneda y la fecha de cada compra; lo que pagaste por revelar y escanear cada rollo (importe, moneda, fecha y laboratorio); el precio y la fecha de compra de tus cámaras y lentes; y tu moneda predeterminada. Son datos que capturas tú, solo los ves tú y no los compartimos con nadie
 - **Ajustes por fotograma:** apertura, velocidad, indicadores de flash/blanco-y-negro/trípode, notas por frame (hasta 100 por rollo)
 - **Contribuciones a catálogos comunitarios:** entradas que agregues a los catálogos compartidos de films y laboratorios (`film_stocks`, `labs`). Un film que no está en el catálogo queda **privado**: solo tú lo ves y lo usas hasta que un administrador lo revisa. Si lo aprueba, pasa al catálogo compartido y se une con las copias del mismo nombre que hayan creado otras cuentas; tus rollos siguen apuntando a él. Si lo rechaza, sigue siendo solo tuyo
