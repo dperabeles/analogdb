@@ -2231,6 +2231,135 @@ $$;
 ALTER FUNCTION "app_private"."lens_adapted_mounts"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."lens_model_collisions"("p_from" bigint, "p_into" bigint) RETURNS integer
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select count(distinct l.owner_user_id)::integer
+    from public.lenses l
+    join public.lens_models t on t.id = p_into
+    join public.manufacturers tm on tm.id = t.manufacturer_id
+    join public.lens_mounts tt on tt.id = t.mount_id
+   where l.lens_model_id = p_from
+     and exists (select 1 from public.lenses d
+                  where d.owner_user_id = l.owner_user_id and d.id <> l.id
+                    and d.match_key = public.gear_match_key(tm.name, t.name, tt.name))
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_model_collisions"("p_from" bigint, "p_into" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_model_fields_ok"("p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric, "p_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select app_private.lens_model_key(p_name) <> '' and length(p_name) <= 120
+     and exists (select 1 from public.lens_mounts
+                  where id = p_mount_id and status = 'approved'
+                    and app_private.manufacturer_key(name) <> 'lenteintegrado')
+     and app_private.lens_optics_ok(p_focal_min, p_focal_max, p_aperture, p_aperture_tele)
+     and (p_year_from is null or p_year_from between 1839 and 2100)
+     and (p_year_to is null or p_year_to between 1839 and 2100)
+     and (p_year_from is null or p_year_to is null or p_year_to >= p_year_from)
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_model_fields_ok"("p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric, "p_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_model_key"("p_name" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select app_private.camera_model_key(regexp_replace(
+    replace(replace(coalesce(p_name, ''), '*', 'star'), '★', 'star'), '(\d)\.0(?!\d)', '\1', 'g'))
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_model_key"("p_name" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_optics_ok"("p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric, "p_aperture_tele" numeric) RETURNS boolean
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select (p_focal_min is null) = (p_focal_max is null)
+     and (p_focal_min is null or (p_focal_min between 1 and 5000 and p_focal_max between p_focal_min and 5000))
+     and (p_aperture is null or p_aperture between 0.5 and 64)
+     and (p_aperture_tele is null
+          or (p_aperture is not null and p_aperture_tele between p_aperture and 64
+              and p_focal_min is not null and p_focal_max > p_focal_min))
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_optics_ok"("p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric, "p_aperture_tele" numeric) OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."lens_models" (
+    "id" bigint NOT NULL,
+    "manufacturer_id" bigint NOT NULL,
+    "name" "text" NOT NULL,
+    "mount_id" bigint NOT NULL,
+    "focal_min" integer,
+    "focal_max" integer,
+    "max_aperture" numeric,
+    "max_aperture_tele" numeric,
+    "year_from" integer,
+    "year_to" integer,
+    "source" "text" DEFAULT 'usuario'::"text" NOT NULL,
+    "source_ref" "text",
+    "status" "text" DEFAULT 'pending'::"text" NOT NULL,
+    "merged_into" bigint,
+    "created_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "reviewed_by" "uuid",
+    "reviewed_at" timestamp with time zone,
+    CONSTRAINT "lens_models_merged_has_target" CHECK ((("status" = 'merged'::"text") = ("merged_into" IS NOT NULL))),
+    CONSTRAINT "lens_models_name_check" CHECK ((("btrim"("name") <> ''::"text") AND ("length"("name") <= 120))),
+    CONSTRAINT "lens_models_optics" CHECK ("app_private"."lens_optics_ok"("focal_min", "focal_max", "max_aperture", "max_aperture_tele")),
+    CONSTRAINT "lens_models_source_check" CHECK (("btrim"("source") <> ''::"text")),
+    CONSTRAINT "lens_models_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'approved'::"text", 'rejected'::"text", 'merged'::"text"]))),
+    CONSTRAINT "lens_models_year_from_check" CHECK ((("year_from" >= 1839) AND ("year_from" <= 2100))),
+    CONSTRAINT "lens_models_year_to_check" CHECK ((("year_to" >= 1839) AND ("year_to" <= 2100))),
+    CONSTRAINT "lens_models_years" CHECK ((("year_to" IS NULL) OR ("year_from" IS NULL) OR ("year_to" >= "year_from")))
+);
+
+
+ALTER TABLE "public"."lens_models" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_model_snapshot"("m" "public"."lens_models") RETURNS "jsonb"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select jsonb_build_object('manufacturer_id', m.manufacturer_id, 'name', m.name,
+    'mount_id', m.mount_id, 'focal_min', m.focal_min, 'focal_max', m.focal_max,
+    'max_aperture', m.max_aperture, 'max_aperture_tele', m.max_aperture_tele,
+    'year_from', m.year_from, 'year_to', m.year_to, 'status', m.status,
+    'merged_into', m.merged_into, 'reviewed_by', m.reviewed_by, 'reviewed_at', m.reviewed_at)
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_model_snapshot"("m" "public"."lens_models") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_models_follow"("p_models" bigint[]) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.lenses set lens_model_id = lens_model_id
+   where lens_model_id = any (p_models);
+exception when unique_violation then
+  raise exception 'gear_collision' using errcode = 'P1115';
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_models_follow"("p_models" bigint[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "app_private"."lens_mount_live"("p_id" bigint) RETURNS bigint
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -2293,6 +2422,278 @@ $$;
 
 
 ALTER FUNCTION "app_private"."lens_mount_snapshot"("m" "public"."lens_mounts") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_text_key"("p_maker" "text", "p_model" "text", "p_mount" "text") RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select app_private.manufacturer_key(p_maker) || '|' || app_private.lens_typed_key(p_maker, p_model)
+      || '|' || app_private.manufacturer_key(coalesce(app_private.lens_mount_named(p_mount), p_mount))
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_text_key"("p_maker" "text", "p_model" "text", "p_mount" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_text_model"("p_maker" "text", "p_model" "text", "p_mount" "text") RETURNS bigint
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  select m.id
+    from public.lens_models m
+    join public.manufacturers mf on mf.id = m.manufacturer_id
+    join public.lens_mounts mt on mt.id = m.mount_id
+   where m.status = 'approved'
+     and app_private.manufacturer_key(mf.name) = app_private.manufacturer_key(p_maker)
+     and mt.name = app_private.lens_mount_named(p_mount)
+     and app_private.lens_model_key(m.name) in (
+           app_private.lens_model_key(p_model), app_private.lens_typed_key(p_maker, p_model))
+   order by m.id
+   limit 1
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_text_model"("p_maker" "text", "p_model" "text", "p_mount" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_text_suggestion"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric) RETURNS bigint
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+  with typed as (select app_private.lens_typed_key(p_maker, p_model) k),
+  c as (
+    select m.id, app_private.lens_model_key(m.name) mk, t.k,
+           mt.name is not distinct from app_private.lens_mount_named(p_mount) as same_mount,
+           coalesce(m.focal_min = p_focal_min and m.focal_max = coalesce(p_focal_max, p_focal_min)
+             and m.max_aperture = p_aperture, false) as same_optics
+      from public.lens_models m
+      join public.manufacturers mf on mf.id = m.manufacturer_id
+      join public.lens_mounts mt on mt.id = m.mount_id
+      cross join typed t
+     where m.status = 'approved'
+       and app_private.manufacturer_key(mf.name) = app_private.manufacturer_key(p_maker)
+  ), l as (
+    select c.*, regexp_replace(replace(mk, 'mm', ''), 'f(\d)', '\1', 'g') lm,
+           regexp_replace(replace(k, 'mm', ''), 'f(\d)', '\1', 'g') lk
+      from c
+  ), n as (
+    select l.*, least(length(lm), length(lk)) >= 3
+                and (strpos(lk, lm) > 0 or strpos(lm, lk) > 0) as inside
+      from l
+  )
+  select id from n
+   where mk = k or inside or same_optics
+   order by (mk = k) desc, inside desc, same_optics desc, same_mount desc,
+            abs(length(mk) - length(k)), id
+   limit 1
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_text_suggestion"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_typed_key"("p_maker" "text", "p_model" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select app_private.lens_model_key(
+    case when lower(left(btrim(p_model), length(btrim(p_maker)) + 1)) = lower(btrim(p_maker)) || ' '
+         then substr(btrim(p_model), length(btrim(p_maker)) + 2)
+         else p_model end)
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_typed_key"("p_maker" "text", "p_model" "text") OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."lenses" (
+    "id" bigint NOT NULL,
+    "maker" "text" NOT NULL,
+    "model" "text" NOT NULL,
+    "mount" "text",
+    "show_in_quick_mode" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "updated_at" timestamp with time zone DEFAULT "now"(),
+    "owner_user_id" "uuid" NOT NULL,
+    "is_zoom" boolean,
+    "focal_min" integer,
+    "focal_max" integer,
+    "max_aperture" numeric,
+    "max_aperture_tele" numeric,
+    "match_key" "text" NOT NULL,
+    "serial_number" "text",
+    "adapted_mounts" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
+    "lens_model_id" bigint,
+    CONSTRAINT "lenses_serial_number_check" CHECK ((("serial_number" IS NULL) OR (("char_length"("btrim"("serial_number")) >= 1) AND ("char_length"("btrim"("serial_number")) <= 64))))
+);
+
+
+ALTER TABLE "public"."lenses" OWNER TO "postgres";
+
+
+COMMENT ON COLUMN "public"."lenses"."show_in_quick_mode" IS 'ACTIVO/INACTIVO (no solo "modo rapido"). Ver cameras.show_in_quick_mode.';
+
+
+
+COMMENT ON COLUMN "public"."lenses"."match_key" IS 'Calculada por trigger (incluye la montura). No escribir desde el cliente.';
+
+
+
+COMMENT ON COLUMN "public"."lenses"."serial_number" IS 'Optional serial number the owner types; only the owner sees it (RLS). From 2026-11-25.';
+
+
+
+COMMENT ON COLUMN "public"."lenses"."adapted_mounts" IS 'Other mounts the owner uses this lens on with an adapter, by catalogue name. Only the owner sees it (RLS).';
+
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lens_written"("l" "public"."lenses") RETURNS "jsonb"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO ''
+    AS $$
+  select jsonb_build_object('maker', l.maker, 'model', l.model, 'mount', l.mount,
+    'is_zoom', l.is_zoom, 'focal_min', l.focal_min, 'focal_max', l.focal_max,
+    'max_aperture', l.max_aperture, 'max_aperture_tele', l.max_aperture_tele,
+    'adapted_mounts', to_jsonb(l.adapted_mounts))
+$$;
+
+
+ALTER FUNCTION "app_private"."lens_written"("l" "public"."lenses") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lenses_follow_model"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_model public.lens_models;
+  v_maker text;
+begin
+  if new.lens_model_id is null then
+    return new;
+  end if;
+  -- An id kept from before a merge (an app's cache) means its target.
+  select m.* into v_model from public.lens_models m where m.id = new.lens_model_id;
+  for i in 1..10 loop
+    exit when v_model.id is null or v_model.status <> 'merged';
+    select m.* into v_model from public.lens_models m where m.id = v_model.merged_into;
+  end loop;
+  if v_model.id is null
+     or not (v_model.status = 'approved'
+             or (v_model.created_by = new.owner_user_id
+                 and v_model.status in ('pending', 'rejected'))) then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  -- Nor a maker that is someone else's proposal.
+  select m.name into v_maker from public.manufacturers m
+   where m.id = v_model.manufacturer_id
+     and (m.status = 'approved'
+          or (m.created_by = new.owner_user_id and m.status in ('pending', 'rejected')));
+  if v_maker is null then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  new.lens_model_id := v_model.id;
+  new.maker := v_maker;
+  new.model := v_model.name;
+  select name into new.mount from public.lens_mounts where id = v_model.mount_id;
+  -- What the catalogue does not know stays as the owner wrote it.
+  if v_model.focal_min is not null then
+    new.focal_min := v_model.focal_min;
+    new.focal_max := v_model.focal_max;
+    new.is_zoom := v_model.focal_max > v_model.focal_min;
+  end if;
+  if v_model.max_aperture is not null then
+    new.max_aperture := v_model.max_aperture;
+    new.max_aperture_tele := v_model.max_aperture_tele;
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."lenses_follow_model"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lenses_link_by_key"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_model bigint;
+begin
+  if new.lens_model_id is not null
+     or coalesce(current_setting('app.lens_keep_text', true), '') = 'on' then
+    return new;
+  end if;
+  if tg_op = 'UPDATE'
+     and new.maker is not distinct from old.maker
+     and new.model is not distinct from old.model
+     and new.mount is not distinct from old.mount then
+    return new;
+  end if;
+  v_model := app_private.lens_text_model(new.maker, new.model, new.mount);
+  if v_model is null then
+    return new;
+  end if;
+  -- One per model per person, and never the very name of another of theirs.
+  if exists (
+    select 1 from public.lenses o
+      join public.lens_models m on m.id = v_model
+      join public.manufacturers mf on mf.id = m.manufacturer_id
+      join public.lens_mounts mt on mt.id = m.mount_id
+     where o.owner_user_id = new.owner_user_id
+       and o.id is distinct from new.id
+       and (o.lens_model_id = v_model
+            or o.match_key = public.gear_match_key(mf.name, m.name, mt.name))
+  ) then
+    return new;
+  end if;
+  insert into app_private.lens_matches (batch, lens_id, owner_user_id, model_id, before, adapted_after, matched_by)
+  values (gen_random_uuid(), new.id, new.owner_user_id, v_model, app_private.lens_written(new),
+          new.adapted_mounts, null);
+  new.lens_model_id := v_model;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."lenses_link_by_key"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."lenses_to_model"("p_ids" bigint[], "p_model" bigint, "p_keep" boolean) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_out jsonb;
+begin
+  with held as materialized (
+    select id, adapted_mounts as before from public.lenses where id = any (p_ids) for update
+  ), moved as (
+    update public.lenses l
+       set lens_model_id = p_model,
+           adapted_mounts = l.adapted_mounts || case
+             when coalesce(p_keep, exists (
+               select 1 from public.cameras c
+                where c.owner_user_id = l.owner_user_id
+                  and app_private.manufacturer_key(c.mount) = app_private.manufacturer_key(l.mount)))
+             then array_remove(array[app_private.lens_mount_named(l.mount)], null)
+             else '{}'::text[] end
+      from held where l.id = held.id
+    returning l.id, held.before, l.adapted_mounts as after
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'before', to_jsonb(before), 'after', to_jsonb(after)) order by id), '[]')
+    into v_out from moved;
+  return v_out;
+exception when unique_violation then
+  raise exception 'gear_collision' using errcode = 'P1115';
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."lenses_to_model"("p_ids" bigint[], "p_model" bigint, "p_keep" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."line_flags_request"("p_refrigerated" boolean, "p_respooled" boolean) RETURNS "jsonb"
@@ -2392,6 +2793,20 @@ $$;
 ALTER FUNCTION "app_private"."manufacturer_key"("p_name" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."manufacturer_lenses_follow"("p_maker" bigint) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform app_private.lens_models_follow(
+    array(select id from public.lens_models where manufacturer_id = p_maker));
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."manufacturer_lenses_follow"("p_maker" bigint) OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."manufacturers" (
     "id" bigint NOT NULL,
     "name" "text" NOT NULL,
@@ -2485,6 +2900,68 @@ $$;
 
 
 ALTER FUNCTION "app_private"."match_cameras_by_key"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."match_lenses"("p_ids" bigint[], "p_model" bigint, "p_keep" boolean, "p_batch" "uuid", "p_by" "uuid") RETURNS integer
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  r public.lenses;
+  v_moved jsonb;
+  v_n integer := 0;
+begin
+  for r in
+    select l.* from public.lenses l
+     where l.id = any (p_ids) and l.lens_model_id is null
+     order by l.id
+     for update
+  loop
+    continue when exists (
+      select 1 from public.lenses o
+       where o.owner_user_id = r.owner_user_id and o.lens_model_id = p_model);
+    begin
+      v_moved := app_private.lenses_to_model(array[r.id], p_model, p_keep);
+    exception when sqlstate 'P1115' then
+      continue;
+    end;
+    insert into app_private.lens_matches (batch, lens_id, owner_user_id, model_id, before, adapted_after, matched_by)
+    values (p_batch, r.id, r.owner_user_id, p_model, app_private.lens_written(r),
+            array(select jsonb_array_elements_text(v_moved -> 0 -> 'after')), p_by);
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."match_lenses"("p_ids" bigint[], "p_model" bigint, "p_keep" boolean, "p_batch" "uuid", "p_by" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."match_lenses_by_key"() RETURNS integer
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_batch uuid := gen_random_uuid();
+  v_n integer := 0;
+  r record;
+begin
+  for r in
+    select s.mid, array_agg(s.id order by s.id) ids
+      from (select l.id, app_private.lens_text_model(l.maker, l.model, l.mount) mid
+              from public.lenses l where l.lens_model_id is null) s
+     where s.mid is not null
+     group by s.mid
+  loop
+    v_n := v_n + app_private.match_lenses(r.ids, r.mid, false, v_batch, null);
+  end loop;
+  return v_n;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."match_lenses_by_key"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."merge_film_stock"("p_from" bigint, "p_into" bigint) RETURNS "void"
@@ -4332,6 +4809,268 @@ $$;
 ALTER FUNCTION "public"."admin_lab_update"("p_id" bigint, "p_fields" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."admin_lens_match_undo"("p_batch" "uuid") RETURNS integer
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  r app_private.lens_matches;
+  v_n integer := 0;
+begin
+  perform set_config('app.lens_keep_text', 'on', true);
+  for r in
+    select * from app_private.lens_matches
+     where batch = p_batch and undone_at is null
+     order by id
+     for update
+  loop
+    begin
+      update public.lenses l
+         set lens_model_id = null,
+             maker = r.before ->> 'maker',
+             model = r.before ->> 'model',
+             mount = r.before ->> 'mount',
+             is_zoom = (r.before ->> 'is_zoom')::boolean,
+             focal_min = (r.before ->> 'focal_min')::integer,
+             focal_max = (r.before ->> 'focal_max')::integer,
+             max_aperture = (r.before ->> 'max_aperture')::numeric,
+             max_aperture_tele = (r.before ->> 'max_aperture_tele')::numeric,
+             adapted_mounts = case when l.adapted_mounts = r.adapted_after
+                                   then array(select jsonb_array_elements_text(r.before -> 'adapted_mounts'))
+                                   else l.adapted_mounts end
+       where l.id = r.lens_id and l.lens_model_id = r.model_id;
+    exception when unique_violation then
+      raise exception 'gear_collision' using errcode = 'P1115';
+    end;
+    if found then
+      v_n := v_n + 1;
+    end if;
+    update app_private.lens_matches set undone_at = now() where id = r.id;
+  end loop;
+  delete from app_private.lens_match_hidden where batch = p_batch;
+  perform set_config('app.lens_keep_text', '', true);
+  return v_n;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_lens_match_undo"("p_batch" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_lens_model_merge"("p_from" bigint, "p_into" bigint) RETURNS bigint
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  v_from public.lens_models;
+  v_into public.lens_models;
+  v_lenses jsonb;
+  v_change bigint;
+begin
+  if p_from is null or p_into is null or p_from = p_into then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  select * into v_from from public.lens_models where id = p_from for update;
+  select * into v_into from public.lens_models where id = p_into for update;
+  if v_from.id is null or v_into.id is null then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  if v_from.status = 'merged' or v_into.status <> 'approved' then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  if app_private.lens_model_collisions(p_from, p_into) > 0 then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end if;
+  v_lenses := app_private.lenses_to_model(
+    array(select id from public.lenses where lens_model_id = p_from), p_into, null);
+  update public.lens_models
+     set status = 'merged', merged_into = p_into, reviewed_by = v_admin, reviewed_at = now()
+   where id = p_from;
+  insert into public.catalog_changes
+    (entity, entity_id, action, target_id, before, after, moved, changed_by)
+  values ('lens_model', p_from, 'merge', p_into, app_private.lens_model_snapshot(v_from),
+          app_private.lens_model_snapshot((select m from public.lens_models m where m.id = p_from)),
+          jsonb_build_object('lenses', v_lenses), v_admin)
+  returning id into v_change;
+  return v_change;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_lens_model_merge"("p_from" bigint, "p_into" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_lens_model_merge_preview"("p_from" bigint, "p_into" bigint) RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform app_private.require_admin();
+  return jsonb_build_object(
+    'lenses', (select count(*) from public.lenses where lens_model_id = p_from),
+    'people', (select count(distinct owner_user_id) from public.lenses where lens_model_id = p_from),
+    'collisions', app_private.lens_model_collisions(p_from, p_into));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_lens_model_merge_preview"("p_from" bigint, "p_into" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_lens_model_review"("p_id" bigint, "p_decision" "text") RETURNS bigint
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  v_model public.lens_models;
+  v_target bigint;
+begin
+  if p_decision is null or p_decision not in ('approved', 'rejected') then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  select * into v_model from public.lens_models where id = p_id for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  if v_model.status not in ('pending', 'rejected') then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(
+    'lens_model:' || v_model.manufacturer_id || ':' || v_model.mount_id || ':'
+      || app_private.lens_model_key(v_model.name), 0));
+  if p_decision = 'rejected' then
+    update public.lens_models
+       set status = 'rejected', reviewed_by = v_admin, reviewed_at = now()
+     where id = p_id;
+    return null;
+  end if;
+  if not exists (select 1 from public.manufacturers
+                  where id = v_model.manufacturer_id and status = 'approved') then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  select id into v_target from public.lens_models
+   where status = 'approved' and manufacturer_id = v_model.manufacturer_id
+     and mount_id = v_model.mount_id
+     and app_private.lens_model_key(name) = app_private.lens_model_key(v_model.name);
+  if found then
+    return public.admin_lens_model_merge(p_id, v_target);
+  end if;
+  update public.lens_models
+     set status = 'approved', reviewed_by = v_admin, reviewed_at = now()
+   where id = p_id;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_lens_model_review"("p_id" bigint, "p_decision" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_lens_model_undo_merge"("p_change_id" bigint) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  v_change public.catalog_changes;
+begin
+  select * into v_change from public.catalog_changes
+   where id = p_change_id and entity = 'lens_model' and action = 'merge'
+   for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  if v_change.undone_at is not null then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  -- Primero el modelo: el disparador de lentes solo acepta uno visible.
+  update public.lens_models
+     set status = v_change.before ->> 'status',
+         merged_into = (v_change.before ->> 'merged_into')::bigint,
+         reviewed_by = (v_change.before ->> 'reviewed_by')::uuid,
+         reviewed_at = (v_change.before ->> 'reviewed_at')::timestamptz
+   where id = v_change.entity_id and status = 'merged' and merged_into = v_change.target_id;
+  if not found then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  begin
+    update public.lenses l
+       set lens_model_id = v_change.entity_id,
+           adapted_mounts = case when to_jsonb(l.adapted_mounts) = x -> 'after'
+                                 then array(select jsonb_array_elements_text(x -> 'before'))
+                                 else l.adapted_mounts end
+      from jsonb_array_elements(v_change.moved -> 'lenses') x
+     where l.id = (x ->> 'id')::bigint and l.lens_model_id = v_change.target_id;
+  exception when unique_violation then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end;
+  update public.catalog_changes set undone_at = now(), undone_by = v_admin
+   where id = p_change_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_lens_model_undo_merge"("p_change_id" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_lens_model_update"("p_id" bigint, "p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) RETURNS bigint
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  v_model public.lens_models;
+  v_before jsonb;
+  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_lenses jsonb;
+  v_change bigint;
+begin
+  p_mount_id := app_private.lens_mount_live(p_mount_id);
+  select * into v_model from public.lens_models where id = p_id for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  v_before := app_private.lens_model_snapshot(v_model);
+  if v_model.status not in ('pending', 'approved', 'rejected') then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  if not exists (select 1 from public.manufacturers m
+                  where m.id = p_manufacturer_id
+                    and (m.status = 'approved'
+                         or (v_model.status in ('pending', 'rejected')
+                             and m.status in ('pending', 'rejected')
+                             and m.created_by = v_model.created_by)))
+     or not app_private.lens_model_fields_ok(v_name, p_mount_id, p_focal_min, p_focal_max,
+              p_max_aperture, p_max_aperture_tele, p_year_from, p_year_to) then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  begin
+    update public.lens_models
+       set manufacturer_id = p_manufacturer_id, name = v_name, mount_id = p_mount_id,
+           focal_min = p_focal_min, focal_max = p_focal_max, max_aperture = p_max_aperture,
+           max_aperture_tele = p_max_aperture_tele, year_from = p_year_from, year_to = p_year_to
+     where id = p_id
+    returning * into v_model;
+  exception when unique_violation then
+    raise exception 'name_taken' using errcode = 'P1113';
+  end;
+  v_lenses := app_private.lenses_to_model(
+    array(select id from public.lenses where lens_model_id = p_id), p_id, null);
+  insert into public.catalog_changes (entity, entity_id, action, before, after, moved, changed_by)
+  values ('lens_model', p_id, 'edit', v_before, app_private.lens_model_snapshot(v_model),
+          jsonb_build_object('lenses', v_lenses), v_admin)
+  returning id into v_change;
+  return v_change;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_lens_model_update"("p_id" bigint, "p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."admin_lens_mount_merge"("p_from" bigint, "p_into" bigint) RETURNS bigint
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -4341,6 +5080,9 @@ declare
   v_from public.lens_mounts;
   v_into public.lens_mounts;
   v_models bigint[];
+  v_lens_models bigint[];
+  v_text_cameras bigint[];
+  v_text_lenses bigint[];
   v_lenses jsonb;
   v_change bigint;
 begin
@@ -4356,28 +5098,48 @@ begin
     raise exception 'merge_chain' using errcode = 'P1114';
   end if;
   v_models := array(select id from public.camera_models where mount_id = p_from);
+  v_lens_models := array(select id from public.lens_models where mount_id = p_from);
+  v_text_cameras := array(select id from public.cameras
+                           where camera_model_id is null and mount = v_from.name);
+  v_text_lenses := array(select id from public.lenses
+                          where lens_model_id is null and mount = v_from.name);
+  -- The lists this changes: with the merged mount, or of a lens of it that is
+  -- also used on the target. Both versions are kept, so undoing leaves alone a
+  -- list its owner changed after.
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'before', to_jsonb(adapted_mounts)) order by id), '[]')
+    into v_lenses
+    from (select id, adapted_mounts from public.lenses
+           where v_from.name = any (adapted_mounts)
+              or (mount = v_from.name and v_into.name = any (adapted_mounts))
+           for update) l;
+  begin
+    update public.lens_models set mount_id = p_into where mount_id = p_from;
+  exception when unique_violation then
+    raise exception 'name_taken' using errcode = 'P1113';
+  end;
   update public.camera_models set mount_id = p_into where mount_id = p_from;
   update public.lens_mounts set status = 'merged', merged_into = p_into where id = p_from;
   perform app_private.camera_models_follow(v_models);
-  -- The lenses used on it with an adapter: their trigger reads the merged
-  -- name as its target. Both lists are kept, so undoing leaves alone a list
-  -- its owner changed after.
-  with held as materialized (
-    select id, adapted_mounts as before from public.lenses
-     where v_from.name = any (adapted_mounts) for update
-  ), followed as (
-    update public.lenses l set adapted_mounts = held.before
-      from held where l.id = held.id
-    returning l.id, held.before, l.adapted_mounts as after
-  )
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'id', id, 'before', to_jsonb(before), 'after', to_jsonb(after)) order by id), '[]')
-    into v_lenses from followed;
+  perform app_private.lens_models_follow(v_lens_models);
+  update public.cameras set mount = v_into.name where id = any (v_text_cameras);
+  begin
+    update public.lenses set mount = v_into.name where id = any (v_text_lenses);
+  exception when unique_violation then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end;
+  -- The trigger reads the merged name as its target.
+  update public.lenses set adapted_mounts = adapted_mounts
+   where v_from.name = any (adapted_mounts);
+  select coalesce(jsonb_agg(x || jsonb_build_object('after', to_jsonb(l.adapted_mounts)) order by l.id), '[]')
+    into v_lenses
+    from jsonb_array_elements(v_lenses) x join public.lenses l on l.id = (x ->> 'id')::bigint;
   insert into public.catalog_changes
     (entity, entity_id, action, target_id, before, after, moved, changed_by)
   values ('lens_mount', p_from, 'merge', p_into, app_private.lens_mount_snapshot(v_from),
           app_private.lens_mount_snapshot((select m from public.lens_mounts m where m.id = p_from)),
-          jsonb_build_object('models', to_jsonb(v_models), 'lenses', v_lenses), v_admin)
+          jsonb_build_object('models', to_jsonb(v_models), 'lens_models', to_jsonb(v_lens_models),
+            'text_cameras', to_jsonb(v_text_cameras), 'text_lenses', to_jsonb(v_text_lenses),
+            'lenses', v_lenses), v_admin)
   returning id into v_change;
   return v_change;
 end;
@@ -4395,6 +5157,9 @@ declare
   v_admin uuid := app_private.require_admin();
   v_change public.catalog_changes;
   v_models bigint[];
+  v_lens_models bigint[];
+  v_name text;
+  v_target text;
 begin
   select * into v_change from public.catalog_changes
    where id = p_change_id and entity = 'lens_mount' and action = 'merge'
@@ -4414,6 +5179,29 @@ begin
   update public.camera_models set mount_id = v_change.entity_id
    where mount_id = v_change.target_id and id = any (v_models);
   perform app_private.camera_models_follow(v_models);
+  v_lens_models := array(select (x)::bigint from jsonb_array_elements_text(
+                           coalesce(v_change.moved -> 'lens_models', '[]')) x);
+  begin
+    update public.lens_models set mount_id = v_change.entity_id
+     where mount_id = v_change.target_id and id = any (v_lens_models);
+  exception when unique_violation then
+    raise exception 'name_taken' using errcode = 'P1113';
+  end;
+  perform app_private.lens_models_follow(v_lens_models);
+  select name into v_name from public.lens_mounts where id = v_change.entity_id;
+  select name into v_target from public.lens_mounts where id = v_change.target_id;
+  update public.cameras set mount = v_name
+   where camera_model_id is null and mount = v_target
+     and id in (select (x)::bigint from jsonb_array_elements_text(
+                  coalesce(v_change.moved -> 'text_cameras', '[]')) x);
+  begin
+    update public.lenses set mount = v_name
+     where lens_model_id is null and mount = v_target
+       and id in (select (x)::bigint from jsonb_array_elements_text(
+                    coalesce(v_change.moved -> 'text_lenses', '[]')) x);
+  exception when unique_violation then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end;
   update public.lenses l
      set adapted_mounts = array(select jsonb_array_elements_text(x -> 'before'))
     from jsonb_array_elements(coalesce(v_change.moved -> 'lenses', '[]')) x
@@ -4453,11 +5241,23 @@ begin
   exception when unique_violation then
     raise exception 'name_taken' using errcode = 'P1113';
   end;
-  perform app_private.camera_models_follow(
-    array(select id from public.camera_models where mount_id = p_id));
   update public.lenses
      set adapted_mounts = array_replace(adapted_mounts, v_before.name, v_name)
    where v_before.name = any (adapted_mounts);
+  perform app_private.camera_models_follow(
+    array(select id from public.camera_models where mount_id = p_id));
+  perform app_private.lens_models_follow(
+    array(select id from public.lens_models where mount_id = p_id));
+  -- What was written by hand follows too: the app offers a lens by the name of
+  -- its mount.
+  update public.cameras set mount = v_name
+   where camera_model_id is null and mount = v_before.name;
+  begin
+    update public.lenses set mount = v_name
+     where lens_model_id is null and mount = v_before.name;
+  exception when unique_violation then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end;
   insert into public.catalog_changes (entity, entity_id, action, before, after, changed_by)
   values ('lens_mount', p_id, 'edit', app_private.lens_mount_snapshot(v_before),
           app_private.lens_mount_snapshot(v_after), v_admin)
@@ -4480,6 +5280,7 @@ declare
   v_into public.manufacturers;
   v_films jsonb;
   v_models jsonb;
+  v_lens_models jsonb;
   v_change bigint;
 begin
   if p_from is null or p_into is null or p_from = p_into then
@@ -4495,13 +5296,16 @@ begin
   end if;
   v_films := coalesce((select jsonb_agg(id) from public.film_stocks where manufacturer_id = p_from), '[]');
   v_models := coalesce((select jsonb_agg(id) from public.camera_models where manufacturer_id = p_from), '[]');
+  v_lens_models := coalesce((select jsonb_agg(id) from public.lens_models where manufacturer_id = p_from), '[]');
   begin
     update public.film_stocks set manufacturer_id = p_into where manufacturer_id = p_from;
     update public.camera_models set manufacturer_id = p_into where manufacturer_id = p_from;
+    update public.lens_models set manufacturer_id = p_into where manufacturer_id = p_from;
   exception when unique_violation then
     raise exception 'name_taken' using errcode = 'P1113';
   end;
   perform app_private.manufacturer_cameras_follow(p_into);
+  perform app_private.manufacturer_lenses_follow(p_into);
   update public.manufacturers
      set status = 'merged', merged_into = p_into, reviewed_by = v_admin, reviewed_at = now()
    where id = p_from;
@@ -4509,7 +5313,7 @@ begin
     (entity, entity_id, action, target_id, before, after, moved, changed_by)
   values ('manufacturer', p_from, 'merge', p_into, app_private.manufacturer_snapshot(v_from),
           app_private.manufacturer_snapshot((select m from public.manufacturers m where m.id = p_from)),
-          jsonb_build_object('films', v_films, 'camera_models', v_models), v_admin)
+          jsonb_build_object('films', v_films, 'camera_models', v_models, 'lens_models', v_lens_models), v_admin)
   returning id into v_change;
   return v_change;
 end;
@@ -4533,12 +5337,25 @@ begin
     'camera_models', (select count(*) from public.camera_models where manufacturer_id = p_from),
     'cameras', (select count(*) from public.cameras c join public.camera_models m on m.id = c.camera_model_id
                  where m.manufacturer_id = p_from),
-    'collisions', (select count(distinct c.owner_user_id)
-                     from public.cameras c join public.camera_models m on m.id = c.camera_model_id
-                    where m.manufacturer_id = p_from
-                      and exists (select 1 from public.cameras d
-                                   where d.owner_user_id = c.owner_user_id and d.id <> c.id
-                                     and d.match_key = public.gear_match_key(v_into, m.name))));
+    'lens_models', (select count(*) from public.lens_models where manufacturer_id = p_from),
+    'lenses', (select count(*) from public.lenses l join public.lens_models m on m.id = l.lens_model_id
+                where m.manufacturer_id = p_from),
+    'collisions', (select count(*) from (
+                     select c.owner_user_id
+                       from public.cameras c join public.camera_models m on m.id = c.camera_model_id
+                      where m.manufacturer_id = p_from
+                        and exists (select 1 from public.cameras d
+                                     where d.owner_user_id = c.owner_user_id and d.id <> c.id
+                                       and d.match_key = public.gear_match_key(v_into, m.name))
+                     union
+                     select l.owner_user_id
+                       from public.lenses l
+                       join public.lens_models m on m.id = l.lens_model_id
+                       join public.lens_mounts mt on mt.id = m.mount_id
+                      where m.manufacturer_id = p_from
+                        and exists (select 1 from public.lenses d
+                                     where d.owner_user_id = l.owner_user_id and d.id <> l.id
+                                       and d.match_key = public.gear_match_key(v_into, m.name, mt.name))) p));
 end;
 $$;
 
@@ -4608,7 +5425,7 @@ begin
     raise exception 'merge_chain' using errcode = 'P1114';
   end if;
   -- Back to a proposal, while something it carried was approved since: the
-  -- proposal's name would reach everyone who uses that film or camera.
+  -- proposal's name would reach everyone who uses that film, camera or lens.
   if v_change.before ->> 'status' <> 'approved'
      and (exists (select 1 from public.film_stocks f
                    where f.status = 'approved'
@@ -4616,7 +5433,11 @@ begin
           or exists (select 1 from public.camera_models c
                       where c.status = 'approved'
                         and c.id in (select (x)::bigint from jsonb_array_elements_text(
-                                       coalesce(v_change.moved -> 'camera_models', '[]')) x))) then
+                                       coalesce(v_change.moved -> 'camera_models', '[]')) x))
+          or exists (select 1 from public.lens_models c
+                      where c.status = 'approved'
+                        and c.id in (select (x)::bigint from jsonb_array_elements_text(
+                                       coalesce(v_change.moved -> 'lens_models', '[]')) x))) then
     raise exception 'merge_chain' using errcode = 'P1114';
   end if;
   update public.manufacturers
@@ -4635,10 +5456,15 @@ begin
      where manufacturer_id = v_change.target_id
        and id in (select (x)::bigint from jsonb_array_elements_text(
                     coalesce(v_change.moved -> 'camera_models', '[]')) x);
+    update public.lens_models set manufacturer_id = v_change.entity_id
+     where manufacturer_id = v_change.target_id
+       and id in (select (x)::bigint from jsonb_array_elements_text(
+                    coalesce(v_change.moved -> 'lens_models', '[]')) x);
   exception when unique_violation then
     raise exception 'name_taken' using errcode = 'P1113';
   end;
   perform app_private.manufacturer_cameras_follow(v_change.entity_id);
+  perform app_private.manufacturer_lenses_follow(v_change.entity_id);
   update public.catalog_changes set undone_at = now(), undone_by = v_admin
    where id = p_change_id;
 end;
@@ -4676,6 +5502,7 @@ begin
   end;
   perform app_private.manufacturer_films_follow(p_id);
   perform app_private.manufacturer_cameras_follow(p_id);
+  perform app_private.manufacturer_lenses_follow(p_id);
   insert into public.catalog_changes (entity, entity_id, action, before, after, changed_by)
   values ('manufacturer', p_id, 'edit', app_private.manufacturer_snapshot(v_before),
           app_private.manufacturer_snapshot(v_after), v_admin)
@@ -4725,6 +5552,46 @@ $$;
 
 
 ALTER FUNCTION "public"."admin_match_cameras"("p_maker" "text", "p_model" "text", "p_model_id" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_match_lenses"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_model_id" bigint, "p_keep_mount" boolean DEFAULT true) RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_admin uuid := app_private.require_admin();
+  v_batch uuid := gen_random_uuid();
+  v_key text := app_private.lens_text_key(p_maker, p_model, p_mount);
+  v_ids bigint[];
+  v_n integer;
+begin
+  if p_keep_mount is null
+     or not exists (select 1 from public.lens_models where id = p_model_id and status = 'approved') then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  select array_agg(l.id order by l.id) into v_ids
+    from public.lenses l
+   where l.lens_model_id is null
+     and app_private.lens_text_key(l.maker, l.model, l.mount) = v_key
+     and not exists (select 1 from app_private.lens_match_hidden h where h.lens_id = l.id);
+  if v_ids is null then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  v_n := app_private.match_lenses(v_ids, p_model_id, p_keep_mount, v_batch, v_admin);
+  if v_n > 0 then
+    insert into app_private.lens_match_hidden (lens_id, batch, hidden_by)
+    select l.id, v_batch, v_admin
+      from public.lenses l
+     where l.id = any (v_ids) and l.lens_model_id is null
+    on conflict (lens_id) do nothing;
+  end if;
+  return jsonb_build_object('batch', v_batch, 'matched', v_n,
+                            'skipped', cardinality(v_ids) - v_n);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_match_lenses"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_model_id" bigint, "p_keep_mount" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."admin_merge_labs"("p_absorbed" bigint, "p_canonical" bigint) RETURNS bigint
@@ -5022,6 +5889,34 @@ $$;
 
 
 ALTER FUNCTION "public"."admin_unmatched_cameras"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."admin_unmatched_lenses"() RETURNS TABLE("maker" "text", "model" "text", "mount" "text", "focal_min" integer, "focal_max" integer, "max_aperture" numeric, "lenses" bigint, "people" bigint, "suggestion_id" bigint)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform app_private.require_admin();
+  return query
+    with g as (
+      select app_private.lens_text_key(l.maker, l.model, l.mount) k,
+             min(l.maker) maker, min(l.model) model, min(l.mount) mount,
+             min(l.focal_min) focal_min, max(l.focal_max) focal_max, min(l.max_aperture) max_aperture,
+             count(*) lenses, count(distinct l.owner_user_id) people
+        from public.lenses l
+       where l.lens_model_id is null
+         and not exists (select 1 from app_private.lens_match_hidden h where h.lens_id = l.id)
+       group by 1
+    )
+    select g.maker, g.model, g.mount, g.focal_min, g.focal_max, g.max_aperture, g.lenses, g.people,
+           app_private.lens_text_suggestion(g.maker, g.model, g.mount, g.focal_min, g.focal_max, g.max_aperture)
+      from g
+     order by lower(coalesce(g.maker, '')), lower(coalesce(g.model, ''));
+end;
+$$;
+
+
+ALTER FUNCTION "public"."admin_unmatched_lenses"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."app_is_admin"("p_user_id" "uuid" DEFAULT "auth"."uid"()) RETURNS boolean
@@ -5375,7 +6270,7 @@ CREATE OR REPLACE FUNCTION "public"."catalog_manufacturers"("p_kind" "text") RET
     SET "search_path" TO ''
     AS $$
 begin
-  if p_kind is null or p_kind not in ('film', 'camera') then
+  if p_kind is null or p_kind not in ('film', 'camera', 'lens') then
     raise exception 'invalid_input' using errcode = 'P1103';
   end if;
   return query
@@ -5387,6 +6282,9 @@ begin
       or (m.status = 'approved' and p_kind = 'camera'
           and exists (select 1 from public.camera_models c
                        where c.manufacturer_id = m.id and c.status = 'approved'))
+      or (m.status = 'approved' and p_kind = 'lens'
+          and exists (select 1 from public.lens_models l
+                       where l.manufacturer_id = m.id and l.status = 'approved'))
    order by m.name;
 end;
 $$;
@@ -6190,7 +7088,9 @@ CREATE OR REPLACE FUNCTION "public"."gear_normalize_lens"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     AS $$
 begin
-  new.maker := public.normalize_gear_maker(new.maker);
+  if new.lens_model_id is null then
+    new.maker := public.normalize_gear_maker(new.maker);
+  end if;
   new.match_key := public.gear_match_key(new.maker, new.model, new.mount);
   return new;
 end;
@@ -7775,6 +8675,53 @@ $$;
 ALTER FUNCTION "public"."propose_film_stock"("p_manufacturer_id" bigint, "p_name" "text", "p_iso" integer, "p_type" "text", "p_process" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."propose_lens_model"("p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer DEFAULT NULL::integer, "p_focal_max" integer DEFAULT NULL::integer, "p_max_aperture" numeric DEFAULT NULL::numeric, "p_max_aperture_tele" numeric DEFAULT NULL::numeric, "p_year_from" integer DEFAULT NULL::integer, "p_year_to" integer DEFAULT NULL::integer) RETURNS bigint
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_user uuid := app_private.require_approved();
+  v_maker public.manufacturers;
+  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_key text := app_private.lens_model_key(v_name);
+  v_id bigint;
+begin
+  -- A mount merged after the app read it means the mount it went into.
+  p_mount_id := app_private.lens_mount_live(p_mount_id);
+  select * into v_maker from public.manufacturers m
+   where m.id = p_manufacturer_id
+     and (m.status = 'approved'
+          or (m.created_by = v_user and m.status in ('pending', 'rejected')));
+  if not found
+     or not app_private.lens_model_fields_ok(v_name, p_mount_id, p_focal_min, p_focal_max,
+              p_max_aperture, p_max_aperture_tele, p_year_from, p_year_to) then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(
+    'lens_model:' || v_maker.id || ':' || p_mount_id || ':' || v_key, 0));
+  select id into v_id from public.lens_models
+   where status = 'approved' and manufacturer_id = v_maker.id and mount_id = p_mount_id
+     and app_private.lens_model_key(name) = v_key;
+  if found then return v_id; end if;
+  select id into v_id from public.lens_models
+   where created_by = v_user and status in ('pending', 'rejected')
+     and manufacturer_id = v_maker.id and mount_id = p_mount_id
+     and app_private.lens_model_key(name) = v_key;
+  if found then return v_id; end if;
+  insert into public.lens_models
+    (manufacturer_id, name, mount_id, focal_min, focal_max, max_aperture, max_aperture_tele,
+     year_from, year_to, source, status, created_by)
+  values (v_maker.id, v_name, p_mount_id, p_focal_min, p_focal_max, p_max_aperture,
+          p_max_aperture_tele, p_year_from, p_year_to, 'usuario', 'pending', v_user)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."propose_lens_model"("p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."propose_manufacturer"("p_name" "text") RETURNS bigint
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO ''
@@ -8422,6 +9369,45 @@ CREATE TABLE IF NOT EXISTS "app_private"."inactivity_purge_log" (
 ALTER TABLE "app_private"."inactivity_purge_log" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "app_private"."lens_match_hidden" (
+    "lens_id" bigint NOT NULL,
+    "batch" "uuid" NOT NULL,
+    "hidden_by" "uuid",
+    "hidden_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "app_private"."lens_match_hidden" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "app_private"."lens_matches" (
+    "id" bigint NOT NULL,
+    "batch" "uuid" NOT NULL,
+    "lens_id" bigint NOT NULL,
+    "owner_user_id" "uuid" NOT NULL,
+    "model_id" bigint NOT NULL,
+    "before" "jsonb" NOT NULL,
+    "adapted_after" "text"[],
+    "matched_by" "uuid",
+    "matched_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "undone_at" timestamp with time zone
+);
+
+
+ALTER TABLE "app_private"."lens_matches" OWNER TO "postgres";
+
+
+ALTER TABLE "app_private"."lens_matches" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "app_private"."lens_matches_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "app_private"."profile_identities" (
     "user_id" "uuid" NOT NULL,
     "username" "text",
@@ -8611,7 +9597,7 @@ CREATE TABLE IF NOT EXISTS "public"."catalog_changes" (
     "undone_by" "uuid",
     "undone_at" timestamp with time zone,
     CONSTRAINT "catalog_changes_action_check" CHECK (("action" = ANY (ARRAY['edit'::"text", 'merge'::"text"]))),
-    CONSTRAINT "catalog_changes_entity_check" CHECK (("entity" = ANY (ARRAY['film_stock'::"text", 'manufacturer'::"text", 'lab'::"text", 'camera_model'::"text", 'lens_mount'::"text"]))),
+    CONSTRAINT "catalog_changes_entity_check" CHECK (("entity" = ANY (ARRAY['film_stock'::"text", 'manufacturer'::"text", 'lab'::"text", 'camera_model'::"text", 'lens_mount'::"text", 'lens_model'::"text"]))),
     CONSTRAINT "catalog_changes_merge_target" CHECK ((("action" = 'merge'::"text") = ("target_id" IS NOT NULL)))
 );
 
@@ -8924,46 +9910,6 @@ COMMENT ON COLUMN "public"."labs"."processes" IS 'Química que procesan. Vocabul
 
 
 COMMENT ON COLUMN "public"."labs"."merged_into_id" IS 'Si este lab se fusionó dentro de otro, cuál. Va junto a active=false.';
-
-
-
-CREATE TABLE IF NOT EXISTS "public"."lenses" (
-    "id" bigint NOT NULL,
-    "maker" "text" NOT NULL,
-    "model" "text" NOT NULL,
-    "mount" "text",
-    "show_in_quick_mode" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"(),
-    "updated_at" timestamp with time zone DEFAULT "now"(),
-    "owner_user_id" "uuid" NOT NULL,
-    "is_zoom" boolean,
-    "focal_min" integer,
-    "focal_max" integer,
-    "max_aperture" numeric,
-    "max_aperture_tele" numeric,
-    "match_key" "text" NOT NULL,
-    "serial_number" "text",
-    "adapted_mounts" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
-    CONSTRAINT "lenses_serial_number_check" CHECK ((("serial_number" IS NULL) OR (("char_length"("btrim"("serial_number")) >= 1) AND ("char_length"("btrim"("serial_number")) <= 64))))
-);
-
-
-ALTER TABLE "public"."lenses" OWNER TO "postgres";
-
-
-COMMENT ON COLUMN "public"."lenses"."show_in_quick_mode" IS 'ACTIVO/INACTIVO (no solo "modo rapido"). Ver cameras.show_in_quick_mode.';
-
-
-
-COMMENT ON COLUMN "public"."lenses"."match_key" IS 'Calculada por trigger (incluye la montura). No escribir desde el cliente.';
-
-
-
-COMMENT ON COLUMN "public"."lenses"."serial_number" IS 'Optional serial number the owner types; only the owner sees it (RLS). From 2026-11-25.';
-
-
-
-COMMENT ON COLUMN "public"."lenses"."adapted_mounts" IS 'Other mounts the owner uses this lens on with an adapter, by catalogue name. Only the owner sees it (RLS).';
 
 
 
@@ -9424,6 +10370,17 @@ COMMENT ON TABLE "public"."landmarks" IS 'Public lists place achievements count 
 
 ALTER TABLE "public"."landmarks" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME "public"."landmarks_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
+ALTER TABLE "public"."lens_models" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."lens_models_id_seq"
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -9916,6 +10873,16 @@ ALTER TABLE ONLY "app_private"."inactivity_purge_log"
 
 
 
+ALTER TABLE ONLY "app_private"."lens_match_hidden"
+    ADD CONSTRAINT "lens_match_hidden_pkey" PRIMARY KEY ("lens_id");
+
+
+
+ALTER TABLE ONLY "app_private"."lens_matches"
+    ADD CONSTRAINT "lens_matches_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "app_private"."profile_identities"
     ADD CONSTRAINT "profile_identities_pkey" PRIMARY KEY ("user_id");
 
@@ -10111,6 +11078,11 @@ ALTER TABLE ONLY "public"."landmarks"
 
 
 
+ALTER TABLE ONLY "public"."lens_models"
+    ADD CONSTRAINT "lens_models_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."lens_mounts"
     ADD CONSTRAINT "lens_mounts_pkey" PRIMARY KEY ("id");
 
@@ -10194,6 +11166,18 @@ CREATE INDEX "camera_matches_camera_idx" ON "app_private"."camera_matches" USING
 
 
 CREATE INDEX "feature_members_user_id_idx" ON "app_private"."feature_members" USING "btree" ("user_id");
+
+
+
+CREATE INDEX "lens_match_hidden_batch_idx" ON "app_private"."lens_match_hidden" USING "btree" ("batch");
+
+
+
+CREATE INDEX "lens_matches_batch_idx" ON "app_private"."lens_matches" USING "btree" ("batch");
+
+
+
+CREATE INDEX "lens_matches_lens_idx" ON "app_private"."lens_matches" USING "btree" ("lens_id");
 
 
 
@@ -10405,7 +11389,31 @@ CREATE INDEX "labs_status_idx" ON "public"."labs" USING "btree" ("status") WHERE
 
 
 
+CREATE UNIQUE INDEX "lens_models_approved_key" ON "public"."lens_models" USING "btree" ("manufacturer_id", "app_private"."lens_model_key"("name"), "mount_id") WHERE ("status" = 'approved'::"text");
+
+
+
+CREATE INDEX "lens_models_manufacturer_idx" ON "public"."lens_models" USING "btree" ("manufacturer_id");
+
+
+
+CREATE INDEX "lens_models_merged_into_idx" ON "public"."lens_models" USING "btree" ("merged_into");
+
+
+
+CREATE INDEX "lens_models_mount_idx" ON "public"."lens_models" USING "btree" ("mount_id");
+
+
+
+CREATE UNIQUE INDEX "lens_models_own_key" ON "public"."lens_models" USING "btree" ("created_by", "manufacturer_id", "app_private"."lens_model_key"("name"), "mount_id") WHERE ("status" = ANY (ARRAY['pending'::"text", 'rejected'::"text"]));
+
+
+
 CREATE UNIQUE INDEX "lens_mounts_approved_key" ON "public"."lens_mounts" USING "btree" ("app_private"."manufacturer_key"("name")) WHERE ("status" = 'approved'::"text");
+
+
+
+CREATE INDEX "lenses_lens_model_idx" ON "public"."lenses" USING "btree" ("lens_model_id");
 
 
 
@@ -10623,7 +11631,15 @@ CREATE OR REPLACE TRIGGER "labs_match_key_trg" BEFORE INSERT OR UPDATE OF "name"
 
 
 
-CREATE OR REPLACE TRIGGER "lenses_adapted_mounts" BEFORE INSERT OR UPDATE OF "adapted_mounts", "mount" ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "app_private"."lens_adapted_mounts"();
+CREATE OR REPLACE TRIGGER "lenses_a_link_by_key" BEFORE INSERT OR UPDATE ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "app_private"."lenses_link_by_key"();
+
+
+
+CREATE OR REPLACE TRIGGER "lenses_aa_follow_model" BEFORE INSERT OR UPDATE ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "app_private"."lenses_follow_model"();
+
+
+
+CREATE OR REPLACE TRIGGER "lenses_adapted_mounts" BEFORE INSERT OR UPDATE OF "adapted_mounts", "mount", "maker", "model", "lens_model_id" ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "app_private"."lens_adapted_mounts"();
 
 
 
@@ -10795,6 +11811,16 @@ ALTER TABLE ONLY "app_private"."inactivity_exempt"
 
 ALTER TABLE ONLY "app_private"."inactivity_mail"
     ADD CONSTRAINT "inactivity_mail_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "app_private"."lens_match_hidden"
+    ADD CONSTRAINT "lens_match_hidden_lens_id_fkey" FOREIGN KEY ("lens_id") REFERENCES "public"."lenses"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "app_private"."lens_matches"
+    ADD CONSTRAINT "lens_matches_lens_id_fkey" FOREIGN KEY ("lens_id") REFERENCES "public"."lenses"("id") ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
 
 
 
@@ -11113,8 +12139,38 @@ ALTER TABLE ONLY "public"."labs"
 
 
 
+ALTER TABLE ONLY "public"."lens_models"
+    ADD CONSTRAINT "lens_models_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."lens_models"
+    ADD CONSTRAINT "lens_models_manufacturer_id_fkey" FOREIGN KEY ("manufacturer_id") REFERENCES "public"."manufacturers"("id");
+
+
+
+ALTER TABLE ONLY "public"."lens_models"
+    ADD CONSTRAINT "lens_models_merged_into_fkey" FOREIGN KEY ("merged_into") REFERENCES "public"."lens_models"("id");
+
+
+
+ALTER TABLE ONLY "public"."lens_models"
+    ADD CONSTRAINT "lens_models_mount_id_fkey" FOREIGN KEY ("mount_id") REFERENCES "public"."lens_mounts"("id");
+
+
+
+ALTER TABLE ONLY "public"."lens_models"
+    ADD CONSTRAINT "lens_models_reviewed_by_fkey" FOREIGN KEY ("reviewed_by") REFERENCES "auth"."users"("id") ON DELETE SET NULL;
+
+
+
 ALTER TABLE ONLY "public"."lens_mounts"
     ADD CONSTRAINT "lens_mounts_merged_into_fkey" FOREIGN KEY ("merged_into") REFERENCES "public"."lens_mounts"("id");
+
+
+
+ALTER TABLE ONLY "public"."lenses"
+    ADD CONSTRAINT "lenses_lens_model_id_fkey" FOREIGN KEY ("lens_model_id") REFERENCES "public"."lens_models"("id") ON DELETE SET NULL;
 
 
 
@@ -11587,6 +12643,13 @@ ALTER TABLE "public"."landmarks" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "landmarks_select" ON "public"."landmarks" FOR SELECT TO "authenticated" USING (true);
+
+
+
+ALTER TABLE "public"."lens_models" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "lens_models_select" ON "public"."lens_models" FOR SELECT TO "authenticated" USING ((("status" = 'approved'::"text") OR (("created_by" = ( SELECT "auth"."uid"() AS "uid")) AND ("status" = ANY (ARRAY['pending'::"text", 'rejected'::"text"]))) OR "public"."app_is_admin"(( SELECT "auth"."uid"() AS "uid"))));
 
 
 
@@ -12080,6 +13143,35 @@ REVOKE ALL ON FUNCTION "app_private"."lens_adapted_mounts"() FROM PUBLIC;
 
 
 
+REVOKE ALL ON FUNCTION "app_private"."lens_model_collisions"("p_from" bigint, "p_into" bigint) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_model_fields_ok"("p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric, "p_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_model_key"("p_name" "text") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_optics_ok"("p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric, "p_aperture_tele" numeric) FROM PUBLIC;
+
+
+
+GRANT ALL ON TABLE "public"."lens_models" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+GRANT SELECT ON TABLE "public"."lens_models" TO "authenticated";
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_model_snapshot"("m" "public"."lens_models") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_models_follow"("p_models" bigint[]) FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "app_private"."lens_mount_live"("p_id" bigint) FROM PUBLIC;
 
 
@@ -12094,6 +13186,52 @@ GRANT SELECT ON TABLE "public"."lens_mounts" TO "authenticated";
 
 
 REVOKE ALL ON FUNCTION "app_private"."lens_mount_snapshot"("m" "public"."lens_mounts") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_text_key"("p_maker" "text", "p_model" "text", "p_mount" "text") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_text_model"("p_maker" "text", "p_model" "text", "p_mount" "text") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_text_suggestion"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_focal_min" integer, "p_focal_max" integer, "p_aperture" numeric) FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_typed_key"("p_maker" "text", "p_model" "text") FROM PUBLIC;
+
+
+
+GRANT ALL ON TABLE "public"."lenses" TO "anon";
+GRANT ALL ON TABLE "public"."lenses" TO "authenticated";
+GRANT ALL ON TABLE "public"."lenses" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT SELECT("id"),UPDATE("id") ON TABLE "public"."lenses" TO "analog_profile_identity_executor";
+
+
+
+GRANT SELECT("owner_user_id") ON TABLE "public"."lenses" TO "analog_profile_identity_executor";
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lens_written"("l" "public"."lenses") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lenses_follow_model"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lenses_link_by_key"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."lenses_to_model"("p_ids" bigint[], "p_model" bigint, "p_keep" boolean) FROM PUBLIC;
 
 
 
@@ -12118,6 +13256,10 @@ GRANT ALL ON FUNCTION "app_private"."manufacturer_key"("p_name" "text") TO "auth
 
 
 
+REVOKE ALL ON FUNCTION "app_private"."manufacturer_lenses_follow"("p_maker" bigint) FROM PUBLIC;
+
+
+
 GRANT ALL ON TABLE "public"."manufacturers" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 GRANT SELECT ON TABLE "public"."manufacturers" TO "authenticated";
 
@@ -12132,6 +13274,14 @@ REVOKE ALL ON FUNCTION "app_private"."match_cameras"("p_ids" bigint[], "p_model"
 
 
 REVOKE ALL ON FUNCTION "app_private"."match_cameras_by_key"() FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."match_lenses"("p_ids" bigint[], "p_model" bigint, "p_keep" boolean, "p_batch" "uuid", "p_by" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."match_lenses_by_key"() FROM PUBLIC;
 
 
 
@@ -12396,6 +13546,42 @@ GRANT ALL ON FUNCTION "public"."admin_lab_update"("p_id" bigint, "p_fields" "jso
 
 
 
+REVOKE ALL ON FUNCTION "public"."admin_lens_match_undo"("p_batch" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_lens_match_undo"("p_batch" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_lens_match_undo"("p_batch" "uuid") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_lens_model_merge"("p_from" bigint, "p_into" bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_lens_model_merge"("p_from" bigint, "p_into" bigint) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_lens_model_merge"("p_from" bigint, "p_into" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_lens_model_merge_preview"("p_from" bigint, "p_into" bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_lens_model_merge_preview"("p_from" bigint, "p_into" bigint) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_lens_model_merge_preview"("p_from" bigint, "p_into" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_lens_model_review"("p_id" bigint, "p_decision" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_lens_model_review"("p_id" bigint, "p_decision" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_lens_model_review"("p_id" bigint, "p_decision" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_lens_model_undo_merge"("p_change_id" bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_lens_model_undo_merge"("p_change_id" bigint) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_lens_model_undo_merge"("p_change_id" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_lens_model_update"("p_id" bigint, "p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_lens_model_update"("p_id" bigint, "p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_lens_model_update"("p_id" bigint, "p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 REVOKE ALL ON FUNCTION "public"."admin_lens_mount_merge"("p_from" bigint, "p_into" bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_lens_mount_merge"("p_from" bigint, "p_into" bigint) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."admin_lens_mount_merge"("p_from" bigint, "p_into" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -12447,6 +13633,12 @@ GRANT ALL ON FUNCTION "public"."admin_manufacturer_update"("p_id" bigint, "p_nam
 REVOKE ALL ON FUNCTION "public"."admin_match_cameras"("p_maker" "text", "p_model" "text", "p_model_id" bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_match_cameras"("p_maker" "text", "p_model" "text", "p_model_id" bigint) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."admin_match_cameras"("p_maker" "text", "p_model" "text", "p_model_id" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_match_lenses"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_model_id" bigint, "p_keep_mount" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_match_lenses"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_model_id" bigint, "p_keep_mount" boolean) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_match_lenses"("p_maker" "text", "p_model" "text", "p_mount" "text", "p_model_id" bigint, "p_keep_mount" boolean) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
@@ -12520,6 +13712,12 @@ GRANT ALL ON FUNCTION "public"."admin_undo_lab_merge"("p_merge_id" bigint) TO "s
 REVOKE ALL ON FUNCTION "public"."admin_unmatched_cameras"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."admin_unmatched_cameras"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."admin_unmatched_cameras"() TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."admin_unmatched_lenses"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."admin_unmatched_lenses"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."admin_unmatched_lenses"() TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 
@@ -12908,6 +14106,12 @@ GRANT ALL ON FUNCTION "public"."propose_film_stock"("p_manufacturer_id" bigint, 
 
 
 
+REVOKE ALL ON FUNCTION "public"."propose_lens_model"("p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."propose_lens_model"("p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."propose_lens_model"("p_manufacturer_id" bigint, "p_name" "text", "p_mount_id" bigint, "p_focal_min" integer, "p_focal_max" integer, "p_max_aperture" numeric, "p_max_aperture_tele" numeric, "p_year_from" integer, "p_year_to" integer) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 REVOKE ALL ON FUNCTION "public"."propose_manufacturer"("p_name" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."propose_manufacturer"("p_name" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."propose_manufacturer"("p_name" "text") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -13204,20 +14408,6 @@ GRANT SELECT,INSERT,UPDATE ON TABLE "public"."labs" TO "authenticated";
 
 
 
-GRANT ALL ON TABLE "public"."lenses" TO "anon";
-GRANT ALL ON TABLE "public"."lenses" TO "authenticated";
-GRANT ALL ON TABLE "public"."lenses" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
-
-
-
-GRANT SELECT("id"),UPDATE("id") ON TABLE "public"."lenses" TO "analog_profile_identity_executor";
-
-
-
-GRANT SELECT("owner_user_id") ON TABLE "public"."lenses" TO "analog_profile_identity_executor";
-
-
-
 GRANT ALL ON TABLE "public"."rolls" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."rolls" TO "authenticated";
 
@@ -13378,6 +14568,12 @@ GRANT SELECT("country_code") ON TABLE "public"."landmarks" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."landmarks_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."landmarks_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."landmarks_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT ALL ON SEQUENCE "public"."lens_models_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."lens_models_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."lens_models_id_seq" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
 
 
 

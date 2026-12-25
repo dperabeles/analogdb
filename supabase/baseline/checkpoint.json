@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-25",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "2d8ca77430134ba602ecbbfb338320223696cf85",
-  "latestMigration": "20261225000000_lens_adapted_mounts.sql",
+  "sourceBaseCommit": "8c5ecd87588d8240825102738e19bd16e5ba04a3",
+  "latestMigration": "20261225180000_lens_catalog_canon_pentax_mamiya.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 547215,
-      "sha256": "4649a4f0b532fba80e33600dfa2348215d441379dc38c043bd5dfcc4dc94980e"
+      "bytes": 598515,
+      "sha256": "15eeb3a65286484360f2be74fffe3228e7f76165000fe4703e17f0e52e799032"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

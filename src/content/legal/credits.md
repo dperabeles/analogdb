@@ -1,6 +1,6 @@
 # Créditos — Analog Archive
 
-**Última actualización:** 20 de noviembre de 2026
+**Última actualización:** 25 de diciembre de 2026
 
 ---
 
@@ -13,16 +13,27 @@ El catálogo de cámaras de Analog Archive es propio. Para armarlo se usaron dat
   - Publicado bajo la [Licencia Apache, versión 2.0](https://www.apache.org/licenses/LICENSE-2.0).
   - Código y datos: [github.com/camerahub/camerahub](https://github.com/camerahub/camerahub).
 - **Wikidata.** Años y datos de algunos modelos. Sus datos son de dominio público ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)); el crédito es por cortesía.
-- **Sitios de los fabricantes.** De Canon, Nikon, Pentax y Olympus se tomaron datos sueltos de sus cámaras de película: nombre, año, tipo, formato y montura. No se copiaron textos ni fotos.
+- **Sitios de los fabricantes.** De Canon, Nikon, Pentax y Olympus se tomaron datos sueltos de sus cámaras de film: nombre, año, tipo, formato y montura. No se copiaron textos ni fotos.
 
 ---
 
-## 2 · Marcas
+## 2 · Catálogo de lentes
+
+El catálogo de lentes también es propio. Solo guarda datos sueltos: nombre, montura, focal, apertura y, cuando se conoce, año. No se copiaron textos ni fotos.
+
+- **Canon.** Datos de los lentes del [Canon Camera Museum](https://global.canon/en/c-museum/lens.html).
+- **Pentax y Mamiya.** Datos de sus manuales, folletos y listas de lentes. Varios se consultaron en [Internet Archive](https://archive.org) y en [cameramanuals.org](https://www.cameramanuals.org).
+- **Helios.** Datos del archivo de la fábrica KMZ en [zenitcamera.com](http://www.zenitcamera.com).
+- **Revisados a mano.** Los nombres de algunos lentes sin documento del fabricante se confirmaron en [iso3200.org](https://iso3200.org/blog/b/1Q) y [Kamerastore](https://kamerastore.com).
+
+---
+
+## 3 · Marcas
 
 Los nombres de marcas y modelos pertenecen a sus dueños y se usan solo para identificar el equipo de cada persona. Analog Archive no está afiliada a ninguna de esas marcas ni la patrocinan.
 
 ---
 
-## 3 · Contacto
+## 4 · Contacto
 
 Si eres titular de alguno de estos datos y ves un error en el crédito, escríbenos a [hello@analog-archive.com](mailto:hello@analog-archive.com).
