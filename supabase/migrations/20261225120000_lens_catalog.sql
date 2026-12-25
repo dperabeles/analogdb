@@ -10,12 +10,13 @@
 
 -- ── Reglas ────────────────────────────────────────────────────────────────
 
--- La clave de un nombre: no cuentan mayúsculas, espacios ni signos. La
--- estrella sí: «Pentax-A* 300mm f/4» no es «Pentax-A 300mm f/4».
+-- La clave de un nombre: no cuentan mayúsculas, espacios ni signos, y «f/2.0»
+-- es «f/2». La estrella sí cuenta: «Pentax-A* 300mm f/4» no es «Pentax-A
+-- 300mm f/4».
 create function app_private.lens_model_key(p_name text) returns text
 language sql immutable set search_path = '' as $$
-  select app_private.camera_model_key(
-    replace(replace(coalesce(p_name, ''), '*', 'star'), '★', 'star'))
+  select app_private.camera_model_key(regexp_replace(
+    replace(replace(coalesce(p_name, ''), '*', 'star'), '★', 'star'), '(\d)\.0(?!\d)', '\1', 'g'))
 $$;
 
 -- Lo que alguien escribió como modelo, sin la marca repetida al inicio.

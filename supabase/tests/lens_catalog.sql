@@ -12,6 +12,8 @@ begin
   -- ── The key: spelling does not make another model, a star does ──
   assert app_private.lens_model_key('New FD 50mm f/1.4') = app_private.lens_model_key('new fd 50mm F1.4'),
     'spelling does not make another lens';
+  assert app_private.lens_model_key('EF 28-90mm f/4.0-5.6') = app_private.lens_model_key('EF 28-90mm f4-5.6')
+     and app_private.lens_model_key('50mm f2.0') <> app_private.lens_model_key('50mm f/2.8'), 'f/4.0 is f/4';
   assert app_private.lens_model_key('Pentax-A* 300mm f/4') <> app_private.lens_model_key('Pentax-A 300mm f/4'),
     'a star does';
 
