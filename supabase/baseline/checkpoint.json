@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-24",
+  "recordedAt": "2026-12-25",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "a32196ad8dde677944c36d694572d8bec31b2382",
-  "latestMigration": "20261224020000_apple_sign_in_identity.sql",
+  "sourceBaseCommit": "2d8ca77430134ba602ecbbfb338320223696cf85",
+  "latestMigration": "20261225000000_lens_adapted_mounts.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 543803,
-      "sha256": "367904958bd505c2baf649a2f7b8c595d1858a70192193af392b0ecf7d469a26"
+      "bytes": 547215,
+      "sha256": "4649a4f0b532fba80e33600dfa2348215d441379dc38c043bd5dfcc4dc94980e"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
