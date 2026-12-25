@@ -596,8 +596,10 @@ language sql stable security definer set search_path = '' as $$
       || '|' || app_private.manufacturer_key(coalesce(app_private.lens_mount_named(p_mount), p_mount))
 $$;
 
--- Qué modelo podría ser: el nombre; si no, misma marca, focales y apertura; si
--- no, un nombre dentro del otro. En cada caso, primero el de su montura.
+-- Qué modelo podría ser: el mismo nombre; si no, uno dentro del otro, sin
+-- contar «mm» ni «f»; si no, misma marca, focales y apertura. En cada caso,
+-- primero el de su montura. La apertura va al final porque varios la comparten
+-- y se escribe mal más seguido que el nombre.
 create function app_private.lens_text_suggestion(
   p_maker text, p_model text, p_mount text,
   p_focal_min integer, p_focal_max integer, p_aperture numeric) returns bigint
@@ -606,19 +608,26 @@ language sql stable security definer set search_path = '' as $$
   c as (
     select m.id, app_private.lens_model_key(m.name) mk, t.k,
            mt.name is not distinct from app_private.lens_mount_named(p_mount) as same_mount,
-           m.focal_min = p_focal_min and m.focal_max = coalesce(p_focal_max, p_focal_min)
-             and m.max_aperture = p_aperture as same_optics
+           coalesce(m.focal_min = p_focal_min and m.focal_max = coalesce(p_focal_max, p_focal_min)
+             and m.max_aperture = p_aperture, false) as same_optics
       from public.lens_models m
       join public.manufacturers mf on mf.id = m.manufacturer_id
       join public.lens_mounts mt on mt.id = m.mount_id
       cross join typed t
      where m.status = 'approved'
        and app_private.manufacturer_key(mf.name) = app_private.manufacturer_key(p_maker)
+  ), l as (
+    select c.*, regexp_replace(replace(mk, 'mm', ''), 'f(\d)', '\1', 'g') lm,
+           regexp_replace(replace(k, 'mm', ''), 'f(\d)', '\1', 'g') lk
+      from c
+  ), n as (
+    select l.*, least(length(lm), length(lk)) >= 3
+                and (strpos(lk, lm) > 0 or strpos(lm, lk) > 0) as inside
+      from l
   )
-  select id from c
-   where mk = k or same_optics
-      or (least(length(mk), length(k)) >= 3 and (strpos(k, mk) > 0 or strpos(mk, k) > 0))
-   order by (mk = k) desc, coalesce(same_optics, false) desc, same_mount desc,
+  select id from n
+   where mk = k or inside or same_optics
+   order by (mk = k) desc, inside desc, same_optics desc, same_mount desc,
             abs(length(mk) - length(k)), id
    limit 1
 $$;

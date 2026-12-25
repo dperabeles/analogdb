@@ -51,6 +51,17 @@ begin
     'insert into public.lens_models (manufacturer_id, name, mount_id, focal_min) values (%s, %L, %s, 80)',
     mk, 'A medias', k), '23514');
 
+  -- What was typed says more than an aperture typed wrong or shared by several.
+  insert into public.lens_models (manufacturer_id, name, mount_id, focal_min, focal_max, max_aperture, status)
+  values (mk, 'EF 28-90mm f/4-5.6', fd, 28, 90, 4, 'approved'), (mk, 'EF 28-90mm f/4-5.6 II USM', fd, 28, 90, 4, 'approved'),
+         (mk, 'Serie M 50mm f/1.7', k, 50, 50, 1.7, 'approved');
+  assert (select name from public.lens_models where id = app_private.lens_text_suggestion(
+    'Prueba Optica', 'Prueba Optica 28-90 4-5.6 II USM', 'Prueba FD', 28, 90, 4)) = 'EF 28-90mm f/4-5.6 II USM', 'the one it names';
+  assert (select name from public.lens_models where id = app_private.lens_text_suggestion(
+    'Prueba Optica', 'M 50mm f1.7', 'Prueba K', 50, 50, 2)) = 'Serie M 50mm f/1.7', 'the name before the aperture';
+  assert (select id from public.lens_models where id = app_private.lens_text_suggestion(
+    'KMZ Lentes', 'Helios viejo', 'Prueba K', 58, 58, 2)) = h44, 'with no name, its optics';
+
   -- ── Proposals ──
   perform pg_temp.como(a);
   a_own := public.propose_lens_model(mk, '  Secreto   de A 35mm f/2 ', k, 35, 35, 2);
