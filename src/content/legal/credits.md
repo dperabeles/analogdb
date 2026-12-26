@@ -26,6 +26,7 @@ El catálogo de lentes también es propio. Solo guarda datos sueltos: nombre, mo
 - **Nikon.** Datos de sus manuales y folletos, de [su historial de productos](https://imaging.nikon.com/imaging/information/products_history/) y de su serie [The Thousand and One Nights](https://imaging.nikon.com/imaging/information/story/).
 - **Leica.** Datos de sus manuales, listas de precios y revista, y de [Leica Classic](https://classic.leica-camera.com).
 - **Hasselblad.** Datos de sus catálogos y manuales, y de un artículo de [Zeiss](https://lenspire.zeiss.com). Varios documentos de Nikon, Leica y Hasselblad se consultaron en [Internet Archive](https://archive.org).
+- **Sigma.** Datos de [su página de productos](https://www.sigma-global.com/en/lenses/a013_18_35_18/).
 - **Helios e Industar.** Datos del archivo de la fábrica KMZ en [zenitcamera.com](http://www.zenitcamera.com).
 - **Revisados a mano.** Los nombres de algunos lentes sin documento del fabricante se confirmaron en [iso3200.org](https://iso3200.org/blog/b/1Q) y [Kamerastore](https://kamerastore.com).
 

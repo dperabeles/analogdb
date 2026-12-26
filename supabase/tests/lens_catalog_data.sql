@@ -3,7 +3,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.lens_models where source <> 'usuario';
-  assert n >= 1157, format('only %s lenses', n);
+  assert n >= 1158, format('only %s lenses', n);
   assert (select count(*) from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
            where t.name = 'Pentax K' and m.source <> 'usuario') >= 176, 'Pentax K';
   assert (select count(*) from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
