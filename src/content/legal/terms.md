@@ -1,6 +1,6 @@
 # Términos de Servicio — Analog Archive
 
-**Última actualización:** 23 de noviembre de 2026 · en vigor desde el 23 de noviembre de 2026
+**Última actualización:** 26 de diciembre de 2026 · en vigor desde el 26 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -122,8 +122,11 @@ Aunque la mayoría de tu contenido es privado, esperamos que mantengas estándar
 
 El servicio mantiene catálogos comunitarios que cualquier usuario puede expandir, incluyendo (sin limitarse a):
 
-- **Films** (`film_stocks catalog`)
-- **Laboratorios fotográficos** (`labs catalog`)
+- **Films**
+- **Cámaras**
+- **Lentes**
+- **Laboratorios fotográficos**
+- **Marcas** de films, cámaras y lentes
 
 Estos catálogos son **recursos compartidos accesibles a todos los usuarios** del servicio.
 
@@ -152,7 +155,7 @@ Aceptas contribuir únicamente entradas que sean:
 
 ### 6.4 · Moderación
 
-Un film que agregas y no está en el catálogo es **privado** hasta que el operador lo revisa: solo tú lo ves y lo usas. Si se aprueba, pasa al catálogo compartido y se une con las copias del mismo nombre de otras cuentas; si se rechaza, sigue siendo solo tuyo.
+Un film, una cámara, un lente, un laboratorio o una marca que agregas y no está en el catálogo es **privado** hasta que el operador lo revisa: solo tú lo ves y lo usas. Si se aprueba, pasa al catálogo compartido y se une con las copias del mismo nombre de otras cuentas; si se rechaza, sigue siendo solo tuyo.
 
 El operador se reserva el derecho de revisar, modificar, normalizar o eliminar cualquier contribución al catálogo a su sola discreción para mantener la calidad e integridad del mismo. El operador puede suspender o terminar cuentas que repetidamente contribuyan entradas de baja calidad, maliciosas o que violen las reglas.
 
