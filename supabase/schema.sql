@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-25.
+-- Structure of production (public + app_private) captured 2026-12-26.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
