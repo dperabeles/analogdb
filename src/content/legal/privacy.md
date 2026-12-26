@@ -1,6 +1,6 @@
 # Aviso de Privacidad — Analog Archive
 
-**Última actualización:** 25 de diciembre de 2026 · en vigor desde el 25 de diciembre de 2026
+**Última actualización:** 26 de diciembre de 2026 · en vigor desde el 26 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
