@@ -228,6 +228,7 @@
 
 .heroTitle {
   margin: 16px 0 0;
+  font-family: inherit;
   font-size: clamp(44px, 6.2vw, 76px);
   line-height: 0.98;
   font-weight: 500;

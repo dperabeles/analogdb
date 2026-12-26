@@ -106,6 +106,7 @@
 
 .title {
   margin: 13px 0 0;
+  font-family: inherit;
   font-size: 39px;
   line-height: 1.04;
   font-weight: 500;
