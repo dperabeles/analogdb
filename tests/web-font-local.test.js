@@ -28,3 +28,18 @@ test('Instrument Sans is in the repo, with its license', () => {
   assert.equal(font.subarray(0, 4).toString('latin1'), 'wOF2');
   assert.match(fs.readFileSync(path.join(fonts, 'OFL.txt'), 'utf8'), /Instrument Sans Project Authors[\s\S]*SIL Open Font License/i);
 });
+
+// globals.css gives every h1 the old webapp's Inter; a Contacto title that
+// does not say otherwise takes it.
+test('Contacto titles keep the page typeface', () => {
+  for (const [file, rule] of [
+    ['src/features/auth/contacto-access.module.css', '.title'],
+    ['src/features/landing/landing.module.css', '.heroTitle'],
+  ]) {
+    const css = fs.readFileSync(path.join(root, file), 'utf8');
+    const start = css.indexOf(`\n${rule} {`);
+    assert.ok(start >= 0, `${rule} exists in ${file}`);
+    const body = css.slice(start, css.indexOf('}', start));
+    assert.match(body, /font-family: inherit;/, `${rule} in ${file}`);
+  }
+});
