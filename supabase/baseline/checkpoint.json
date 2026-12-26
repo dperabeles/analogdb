@@ -2,8 +2,8 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-26",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "b427ef27b188ecce3057cdd24a4002ed94a126d6",
-  "latestMigration": "20261226020000_lens_catalog_sigma_18_35.sql",
+  "sourceBaseCommit": "3a65a1e1a1ba4c072413d29a65129ff6ad28d20d",
+  "latestMigration": "20261226030000_lens_catalog_olympus_ussr_minolta.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
