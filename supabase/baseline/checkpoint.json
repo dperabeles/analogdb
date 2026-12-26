@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-25",
+  "recordedAt": "2026-12-26",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "8c5ecd87588d8240825102738e19bd16e5ba04a3",
-  "latestMigration": "20261225180000_lens_catalog_canon_pentax_mamiya.sql",
+  "sourceBaseCommit": "0315021f9244abf1074529b33e9f168e3623cf13",
+  "latestMigration": "20261226000000_lens_catalog_nikon_leica_hasselblad.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
       "bytes": 598515,
-      "sha256": "15eeb3a65286484360f2be74fffe3228e7f76165000fe4703e17f0e52e799032"
+      "sha256": "68d7f6f5e0f2c2f78bce70275699cffaabfd5d5731c86da8f33b7f1c36ffa00c"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
