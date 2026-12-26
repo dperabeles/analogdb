@@ -27,7 +27,7 @@ begin
 
   -- Catalog rows as a migration writes them.
   insert into public.manufacturers (name, status) values ('Prueba Canon', 'approved') returning id into canon;
-  insert into public.manufacturers (name, status) values ('KMZ', 'approved') returning id into kmz;
+  insert into public.manufacturers (name, status) values ('Prueba KMZ', 'approved') returning id into kmz;
   insert into public.lens_mounts (name, status) values ('Prueba FD', 'approved') returning id into fd;
   insert into public.camera_models (manufacturer_id, name, type, format, mount_id, interchangeable,
                                     year_from, status, source, source_ref)
@@ -92,7 +92,7 @@ begin
 
   -- The canonical name is kept as written.
   insert into public.cameras (owner_user_id, camera_model_id) values (a, zenit) returning id into cam3;
-  assert (select maker from public.cameras where id = cam3) = 'KMZ', 'KMZ stays KMZ';
+  assert (select maker from public.cameras where id = cam3) = 'Prueba KMZ', 'KMZ stays KMZ';
 
   -- Her own proposal is hers to use.
   update public.cameras set camera_model_id = a_own where id = cam3;
