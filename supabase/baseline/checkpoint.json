@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-26",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "0315021f9244abf1074529b33e9f168e3623cf13",
-  "latestMigration": "20261226000000_lens_catalog_nikon_leica_hasselblad.sql",
+  "sourceBaseCommit": "b427ef27b188ecce3057cdd24a4002ed94a126d6",
+  "latestMigration": "20261226020000_lens_catalog_sigma_18_35.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 598515,
-      "sha256": "68d7f6f5e0f2c2f78bce70275699cffaabfd5d5731c86da8f33b7f1c36ffa00c"
+      "bytes": 601391,
+      "sha256": "b9b2c0acda9ff74644aa255a4c55cff2d2ee155812fac5ca51eede5bd85e3b86"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
