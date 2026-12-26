@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-26",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "82512b8187786f97e840cb629bb630d98452c3dd",
-  "latestMigration": "20261226060000_lens_catalog_replace_source.sql",
+  "sourceBaseCommit": "db103131a109b702879e85cb5ce77a9752e8d477",
+  "latestMigration": "20261226070000_lens_match_hide.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 601391,
-      "sha256": "b9b2c0acda9ff74644aa255a4c55cff2d2ee155812fac5ca51eede5bd85e3b86"
+      "bytes": 602845,
+      "sha256": "2560f5c6ca1e3ab56fb86479e3edcd2b4d0ad8b0c37ed28ffed65e2c9a68360e"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
