@@ -2,8 +2,8 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-26",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "bcc73ba5a914d8c873d0a688749562edd4262b00",
-  "latestMigration": "20261226040000_lens_catalog_contax_medium_format.sql",
+  "sourceBaseCommit": "82512b8187786f97e840cb629bb630d98452c3dd",
+  "latestMigration": "20261226060000_lens_catalog_replace_source.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
