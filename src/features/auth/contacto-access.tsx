@@ -1,11 +1,14 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
-import { Instrument_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import styles from "./contacto-access.module.css";
 
 /// Contacto's only typeface (weights 400–600 are the ones used here).
-export const instrument = Instrument_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+/// Google's latin file, kept in the repo with its license:
+/// downloading it during the build broke production deploys (26-dic-2026).
+export const instrument = localFont({
+  src: "../../fonts/instrument-sans-latin.woff2",
+  weight: "400 600",
+  style: "normal",
   variable: "--font-instrument",
   display: "swap",
 });
