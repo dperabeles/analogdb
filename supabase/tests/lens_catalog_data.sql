@@ -3,7 +3,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.lens_models where source <> 'usuario';
-  assert n >= 1655, format('only %s lenses', n);
+  assert n >= 2014, format('only %s lenses', n);
   assert (select count(*) from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
            where t.name = 'Pentax K' and m.source <> 'usuario') >= 176, 'Pentax K';
   assert (select count(*) from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
@@ -28,6 +28,24 @@ begin
   assert (select count(*) from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
            join public.lens_mounts t on t.id = m.mount_id where f.name = 'Pentax' and t.name = 'M42') >= 64, 'Takumar';
   assert (select count(*) from public.lens_models where source = 'kmz') >= 97, 'KMZ';
+  select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
+    join public.lens_mounts t on t.id = m.mount_id where f.name = 'Contax' and m.source <> 'usuario';
+  assert n >= 69, format('only %s Contax', n);
+  select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
+    join public.lens_mounts t on t.id = m.mount_id where f.name = 'Yashica' and m.source <> 'usuario' and t.name = 'Contax/Yashica';
+  assert n >= 61, format('only %s Yashica', n);
+  select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
+    join public.lens_mounts t on t.id = m.mount_id where f.name = 'Pentax' and m.source <> 'usuario' and t.name = 'Pentax 645';
+  assert n >= 27, format('only %s Pentax 645', n);
+  select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
+    join public.lens_mounts t on t.id = m.mount_id where f.name = 'Pentax' and m.source <> 'usuario' and t.name = 'Pentax 67';
+  assert n >= 44, format('only %s Pentax 67', n);
+  select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
+    join public.lens_mounts t on t.id = m.mount_id where f.name = 'Mamiya' and m.source <> 'usuario' and t.name in ('Mamiya RB67', 'Mamiya RZ67', 'Mamiya 6', 'Mamiya 7');
+  assert n >= 72, format('only %s Mamiya medium format', n);
+  select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
+    join public.lens_mounts t on t.id = m.mount_id where f.name = 'Bronica' and m.source <> 'usuario';
+  assert n >= 87, format('only %s Bronica', n);
   -- A maker with lenses only is never offered for a camera.
   assert not exists (select 1 from public.catalog_manufacturers('camera') where name in ('Jupiter', 'Mir', 'Tair', 'Zenitar')), 'camera makers';
   assert (select count(*) from public.catalog_manufacturers('lens') where name in ('Jupiter', 'Mir', 'Tair', 'Zenitar')) = 4, 'lens makers';

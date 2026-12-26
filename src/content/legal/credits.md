@@ -1,6 +1,6 @@
 # Créditos — Analog Archive
 
-**Última actualización:** 25 de diciembre de 2026
+**Última actualización:** 26 de diciembre de 2026
 
 ---
 
@@ -22,7 +22,10 @@ El catálogo de cámaras de Analog Archive es propio. Para armarlo se usaron dat
 El catálogo de lentes también es propio. Solo guarda datos sueltos: nombre, montura, focal, apertura y, cuando se conoce, año. No se copiaron textos ni fotos.
 
 - **Canon.** Datos de los lentes del [Canon Camera Museum](https://global.canon/en/c-museum/lens.html).
-- **Pentax y Mamiya.** Datos de sus manuales, folletos y listas de lentes. Varios se consultaron en [Internet Archive](https://archive.org) y en [cameramanuals.org](https://www.cameramanuals.org).
+- **Pentax.** Datos de sus manuales y folletos, consultados en [Internet Archive](https://archive.org) y en [cameramanuals.org](https://www.cameramanuals.org), y de las listas de lentes de [Ricoh Imaging](https://www.ricoh-imaging.co.jp). Varios lentes 645 y 67 salen de [iso3200.org](https://iso3200.org/blog/references/pentax-645-mount-lenses/) y de una [tabla de lentes 6x7](https://web.mit.edu/dennis/www/pentax67/lens-info.html).
+- **Mamiya.** Datos de sus manuales y folletos, consultados en [Internet Archive](https://archive.org) y en [cameramanuals.org](https://www.cameramanuals.org). Algunos lentes de formato medio salen de [Camera-wiki](https://camera-wiki.org).
+- **Contax y Yashica.** Datos de sus manuales y folletos, consultados en [Internet Archive](https://archive.org) y en [cameramanuals.org](https://www.cameramanuals.org). Los demás salen de [Apotelyt](https://www.apotelyt.com/photo-lens/zeiss-contax-catalog), [iso3200.org](https://iso3200.org/blog/references/contax-n-mount-lenses/), [Camera-wiki](https://camera-wiki.org) y [allphotolenses.com](https://allphotolenses.com).
+- **Bronica.** Datos de sus manuales, consultados en [Internet Archive](https://archive.org) y en [cameramanuals.org](https://www.cameramanuals.org), y de las fichas de [Tamron](https://www.tamron.com). Algunos lentes salen de [Camera-wiki](https://camera-wiki.org) y [iso3200.org](https://iso3200.org/blog/references/zenza-bronica-pg-mount-lenses/).
 - **Nikon.** Datos de sus manuales y folletos, de [su historial de productos](https://imaging.nikon.com/imaging/information/products_history/) y de su serie [The Thousand and One Nights](https://imaging.nikon.com/imaging/information/story/).
 - **Leica.** Datos de sus manuales, listas de precios y revista, y de [Leica Classic](https://classic.leica-camera.com).
 - **Hasselblad.** Datos de sus catálogos y manuales, y de un artículo de [Zeiss](https://lenspire.zeiss.com). Varios documentos de Nikon, Leica y Hasselblad se consultaron en [Internet Archive](https://archive.org).
