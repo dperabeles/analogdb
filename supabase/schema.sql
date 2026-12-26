@@ -2231,6 +2231,21 @@ $$;
 ALTER FUNCTION "app_private"."lens_adapted_mounts"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "app_private"."lens_frames_follow"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.roll_exposures e
+     set lens_snapshot = e.lens_snapshot
+   where e.lens_id = new.id and e.lens_source in ('roll_default', 'frame_selected');
+  return null;
+end $$;
+
+
+ALTER FUNCTION "app_private"."lens_frames_follow"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "app_private"."lens_model_collisions"("p_from" bigint, "p_into" bigint) RETURNS integer
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO ''
@@ -3500,6 +3515,21 @@ $$;
 
 
 ALTER FUNCTION "app_private"."resolve_film_stock"("p_id" bigint, "p_owner" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."roll_frames_follow_lens"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.roll_exposures e
+     set lens_id = new.lens_id
+   where e.roll_id = new.id and e.lens_source = 'roll_default';
+  return null;
+end $$;
+
+
+ALTER FUNCTION "app_private"."roll_frames_follow_lens"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."rolls_film_visible"() RETURNS "trigger"
@@ -8560,6 +8590,9 @@ CREATE OR REPLACE FUNCTION "public"."preserve_exposure_lens"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public', 'pg_temp'
     AS $$
+declare
+  v_roll_lens bigint;
+  v_now jsonb;
 begin
   if TG_OP = 'DELETE' then
     -- Legacy clients do not know a lens-only frame contains data. Reject direct
@@ -8575,9 +8608,30 @@ begin
     new.lens_snapshot := old.lens_snapshot;
   end if;
   if new.lens_id is not null then
+    -- A phone that was offline may still send the roll's previous lens.
+    if new.lens_source = 'roll_default' then
+      select l.id into v_roll_lens
+        from public.rolls r join public.lenses l on l.id = r.lens_id and l.owner_user_id = r.owner_user_id
+       where r.id = new.roll_id;
+      new.lens_id := coalesce(v_roll_lens, new.lens_id);
+    end if;
     if not exists(select 1 from public.lenses l join public.rolls r on r.id=new.roll_id
       where l.id=new.lens_id and l.owner_user_id=r.owner_user_id) then
       raise exception 'Lens must belong to the owner of the roll' using errcode='23514';
+    end if;
+    -- The description comes from the lens, not from the copy that was sent.
+    if new.lens_source in ('roll_default', 'frame_selected') then
+      select jsonb_build_object(
+               'version', 1,
+               'display_name', btrim(concat_ws(' ', l.maker, l.model)),
+               'mount', l.mount,
+               'max_aperture', l.max_aperture,
+               'max_aperture_tele', l.max_aperture_tele,
+               'is_zoom', l.is_zoom)
+        into v_now
+        from public.lenses l
+       where l.id = new.lens_id and btrim(concat_ws(' ', l.maker, l.model)) <> '';
+      new.lens_snapshot := coalesce(v_now, new.lens_snapshot);
     end if;
   end if;
   return new;
@@ -10658,11 +10712,11 @@ CREATE TABLE IF NOT EXISTS "public"."roll_exposures" (
 ALTER TABLE "public"."roll_exposures" OWNER TO "postgres";
 
 
-COMMENT ON COLUMN "public"."roll_exposures"."lens_source" IS 'NULL=legacy/unrecorded; roll_default and frame_selected are confirmed snapshots, not live inheritance.';
+COMMENT ON COLUMN "public"."roll_exposures"."lens_source" IS 'NULL=legacy/unrecorded; roll_default follows the lens of the roll; frame_selected keeps the lens chosen for that frame.';
 
 
 
-COMMENT ON COLUMN "public"."roll_exposures"."lens_snapshot" IS 'Immutable-at-capture lens description v1; catalogue rename/delete does not rewrite it.';
+COMMENT ON COLUMN "public"."roll_exposures"."lens_snapshot" IS 'Description v1 of the lens in lens_id, kept up to date with it. With lens_id empty, the last one a deleted lens had.';
 
 
 
@@ -11643,6 +11697,10 @@ CREATE OR REPLACE TRIGGER "lenses_adapted_mounts" BEFORE INSERT OR UPDATE OF "ad
 
 
 
+CREATE OR REPLACE TRIGGER "lenses_frames_follow" AFTER UPDATE ON "public"."lenses" FOR EACH ROW WHEN ((((((("old"."maker" IS DISTINCT FROM "new"."maker") OR ("old"."model" IS DISTINCT FROM "new"."model")) OR ("old"."mount" IS DISTINCT FROM "new"."mount")) OR ("old"."is_zoom" IS DISTINCT FROM "new"."is_zoom")) OR ("old"."max_aperture" IS DISTINCT FROM "new"."max_aperture")) OR ("old"."max_aperture_tele" IS DISTINCT FROM "new"."max_aperture_tele"))) EXECUTE FUNCTION "app_private"."lens_frames_follow"();
+
+
+
 CREATE OR REPLACE TRIGGER "lenses_gear_normalize" BEFORE INSERT OR UPDATE ON "public"."lenses" FOR EACH ROW EXECUTE FUNCTION "public"."gear_normalize_lens"();
 
 
@@ -11676,6 +11734,10 @@ CREATE OR REPLACE TRIGGER "rolls_expiration_date" BEFORE INSERT OR UPDATE ON "pu
 
 
 CREATE OR REPLACE TRIGGER "rolls_film_visible" BEFORE INSERT OR UPDATE OF "film_stock_id", "owner_user_id" ON "public"."rolls" FOR EACH ROW EXECUTE FUNCTION "app_private"."rolls_film_visible"();
+
+
+
+CREATE OR REPLACE TRIGGER "rolls_frames_follow_lens" AFTER UPDATE OF "lens_id" ON "public"."rolls" FOR EACH ROW WHEN ((("new"."lens_id" IS NOT NULL) AND ("new"."lens_id" IS DISTINCT FROM "old"."lens_id"))) EXECUTE FUNCTION "app_private"."roll_frames_follow_lens"();
 
 
 
@@ -13143,6 +13205,10 @@ REVOKE ALL ON FUNCTION "app_private"."lens_adapted_mounts"() FROM PUBLIC;
 
 
 
+REVOKE ALL ON FUNCTION "app_private"."lens_frames_follow"() FROM PUBLIC;
+
+
+
 REVOKE ALL ON FUNCTION "app_private"."lens_model_collisions"("p_from" bigint, "p_into" bigint) FROM PUBLIC;
 
 
@@ -13386,6 +13452,10 @@ REVOKE ALL ON FUNCTION "app_private"."resolve_film_line"("p_film_stock_id" bigin
 
 
 REVOKE ALL ON FUNCTION "app_private"."resolve_film_stock"("p_id" bigint, "p_owner" "uuid") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."roll_frames_follow_lens"() FROM PUBLIC;
 
 
 
