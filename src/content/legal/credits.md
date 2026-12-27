@@ -14,6 +14,7 @@ El catálogo de cámaras de Analog Archive es propio. Para armarlo se usaron dat
   - Código y datos: [github.com/camerahub/camerahub](https://github.com/camerahub/camerahub).
 - **Wikidata.** Años y datos de algunos modelos. Sus datos son de dominio público ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)); el crédito es por cortesía.
 - **Sitios de los fabricantes.** De Canon, Nikon, Pentax y Olympus se tomaron datos sueltos de sus cámaras de film: nombre, año, tipo, formato y montura. No se copiaron textos ni fotos.
+- **Manuales de cámaras.** Los nombres de más de mil modelos se confirmaron con los manuales que reúne [butkus.org](https://butkus.org/chinon/).
 
 ---
 
@@ -37,6 +38,11 @@ El catálogo de lentes también es propio. Solo guarda datos sueltos: nombre, mo
 - **Konica.** Datos de sus manuales, consultados en [cameramanuals.org](https://www.cameramanuals.org) e [Internet Archive](https://archive.org), y de las listas de [buhla.de](https://www.buhla.de/Foto/Konica/eHexanonUebersicht.html) y [iso3200.org](https://iso3200.org/blog/references/konica-ar-mount-lenses/).
 - **Rollei.** Datos de sus manuales, consultados en [cameramanuals.org](https://www.cameramanuals.org) e [Internet Archive](https://archive.org). Algunos lentes de la SL35 salen de [klassik-cameras.de](https://www.klassik-cameras.de/Rollei_QBM_dt.html).
 - **Lentes soviéticos y rusos** (Helios, Industar, Jupiter, Zenitar y otros). Datos del archivo de la fábrica KMZ y de los manuales de Zenit en [zenitcamera.com](http://www.zenitcamera.com).
+- **Voigtländer.** Datos de los catálogos de [Cosina](https://www.cosina.co.jp/download/). Los lentes antiguos salen de [klassik-cameras.de](https://www.klassik-cameras.de/Bessa_RF-Objektive.html).
+- **Zeiss y Konica para Leica M.** Datos de [Apotelyt](https://apotelyt.com/camera-kit/leica-m-catalog).
+- **Lentes para Exakta** (Schneider-Kreuznach, Isco, Steinheil, Schacht, Enna, Angénieux, Kilfitt, Rodenstock y otros). Datos de las tablas de [photobutmore.de](https://photobutmore.de/exakta/).
+- **Topcon, Petri, Miranda, Kowa, Alpa, Contax de telémetro y Kiev 88.** Datos de sus manuales y folletos, consultados en [butkus.org](https://butkus.org/chinon/). De ahí salen también los lentes Mamiya TLR y Press, los Yashica en M42 y los Schneider-Kreuznach para Retina y Pentacon Six.
+- **Mamiya ZE y Pentax Auto 110.** Datos de [iso3200.org](https://iso3200.org/blog/references/mamiya-z-mount-lenses/).
 - **Revisados a mano.** Los nombres de algunos lentes sin documento del fabricante se confirmaron en [iso3200.org](https://iso3200.org/blog/b/1Q) y [Kamerastore](https://kamerastore.com).
 
 ---

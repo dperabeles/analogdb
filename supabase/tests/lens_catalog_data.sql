@@ -3,7 +3,7 @@ do $$
 declare n integer;
 begin
   select count(*) into n from public.lens_models where source <> 'usuario';
-  assert n >= 2334, format('only %s lenses', n);
+  assert n >= 2765, format('only %s lenses', n);
   assert (select count(*) from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
            where t.name = 'Pentax K' and m.source <> 'usuario') >= 176, 'Pentax K';
   assert (select count(*) from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
@@ -64,11 +64,44 @@ begin
   select count(*) into n from public.lens_models m join public.manufacturers f on f.id = m.manufacturer_id
     join public.lens_mounts t on t.id = m.mount_id where m.source <> 'usuario' and f.name = 'Rollei' and t.name in ('Rollei QBM', 'Rolleiflex SL66', 'Rollei 6000');
   assert n >= 113, format('only %s Rollei', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Exakta' and m.source <> 'usuario';
+  assert n >= 166, format('only %s in Exakta', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Topcon' and m.source <> 'usuario';
+  assert n >= 21, format('only %s in Topcon', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Alpa' and m.source <> 'usuario';
+  assert n >= 16, format('only %s in Alpa', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Kowa Six' and m.source <> 'usuario';
+  assert n >= 10, format('only %s in Kowa Six', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Miranda M44' and m.source <> 'usuario';
+  assert n >= 10, format('only %s in Miranda M44', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Petri' and m.source <> 'usuario';
+  assert n >= 13, format('only %s in Petri', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Retina DKL' and m.source <> 'usuario';
+  assert n >= 18, format('only %s in Retina DKL', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Contax RF' and m.source <> 'usuario';
+  assert n >= 14, format('only %s in Contax RF', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Mamiya ZE' and m.source <> 'usuario';
+  assert n >= 21, format('only %s in Mamiya ZE', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Mamiya C (TLR)' and m.source <> 'usuario';
+  assert n >= 7, format('only %s in Mamiya C (TLR)', n);
+  select count(*) into n from public.lens_models m join public.lens_mounts t on t.id = m.mount_id
+   where t.name = 'Pentax Auto 110' and m.source <> 'usuario';
+  assert n >= 6, format('only %s in Pentax Auto 110', n);
   -- A source that does not allow being read must not come back.
   assert not exists (select 1 from public.lens_models where source_ref like '%camera-wiki.org%'), 'source not allowed';
   -- A maker with lenses only is never offered for a camera.
-  assert not exists (select 1 from public.catalog_manufacturers('camera') where name in ('Jupiter', 'Mir', 'Tair', 'Zenitar', 'Carl Zeiss Jena', 'Meyer-Optik')), 'camera makers';
-  assert (select count(*) from public.catalog_manufacturers('lens') where name in ('Jupiter', 'Mir', 'Tair', 'Zenitar', 'Carl Zeiss Jena', 'Meyer-Optik')) = 6, 'lens makers';
+  assert not exists (select 1 from public.catalog_manufacturers('camera') where name in ('Jupiter', 'Mir', 'Tair', 'Zenitar', 'Carl Zeiss Jena', 'Meyer-Optik', 'Zeiss', 'Schneider-Kreuznach', 'Isco', 'Steinheil', 'Schacht', 'Enna', 'Angénieux', 'Kilfitt', 'Rodenstock', 'Volna', 'Vega', 'Kaleinar', 'Telear', 'Arsat')), 'camera makers';
+  assert (select count(*) from public.catalog_manufacturers('lens') where name in ('Jupiter', 'Mir', 'Tair', 'Zenitar', 'Carl Zeiss Jena', 'Meyer-Optik', 'Zeiss', 'Schneider-Kreuznach', 'Isco', 'Steinheil', 'Schacht', 'Enna', 'Angénieux', 'Kilfitt', 'Rodenstock', 'Volna', 'Vega', 'Kaleinar', 'Telear', 'Arsat')) = 20, 'lens makers';
   assert not exists (select 1 from public.lens_models where source <> 'usuario' and source_ref is null), 'no source';
   assert not exists (select 1 from public.lens_models
                       where source <> 'usuario' and focal_min is null and name !~ '[0-9]\.[0-9]+mm'), 'no focal length';
