@@ -12,6 +12,7 @@ export const GUIDE_COPY: Record<
     previous: string;
     next: string;
     help: string;
+    screens: string;
   }
 > = {
   es: {
@@ -24,6 +25,7 @@ export const GUIDE_COPY: Record<
     previous: "Anterior",
     next: "Siguiente",
     help: "¿Te quedó una duda? Escríbenos a",
+    screens: "Pantallas de la app",
   },
   en: {
     name: "Feature guide",
@@ -35,5 +37,6 @@ export const GUIDE_COPY: Record<
     previous: "Previous",
     next: "Next",
     help: "Still have a question? Write to us at",
+    screens: "Screens of the app",
   },
 };

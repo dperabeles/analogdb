@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 import type { AccessLang } from "@/features/auth/access-lang";
 import { LANDING_COPY } from "@/features/landing/landing-copy";
 import { SiteFooter, SiteShell } from "@/features/landing/landing";
+import shots from "@/content/guide/shots.json";
 import type { GuidePage, GuideSlug } from "./guide-content";
 import { GUIDE_COPY } from "./guide-copy";
 import styles from "./guide.module.css";
@@ -29,6 +31,42 @@ function Help({ lang }: { lang: AccessLang }) {
     <p className={styles.help}>
       {GUIDE_COPY[lang].help} <a href="mailto:hello@analog-archive.com">hello@analog-archive.com</a>
     </p>
+  );
+}
+
+/// The size of the screens in points, the space the marks are measured in.
+const SCREEN = { width: 721, height: 1568 };
+const percent = (n: number, of: number) => `${((n / of) * 100).toFixed(3)}%`;
+
+/// Two screens of the app: where the thing is, with what to tap marked, and
+/// what it looks like. On a phone they scroll sideways.
+function Shots({ slug, lang }: { slug: GuideSlug; lang: AccessLang }) {
+  return (
+    <div className={styles.shots} role="region" aria-label={GUIDE_COPY[lang].screens} tabIndex={0}>
+      {shots[slug].map((shot, i) => (
+        <figure key={i} className={styles.shot}>
+          <figcaption>{shot[lang].caption}</figcaption>
+          <div className={styles.screen}>
+            {/* Already at its final size and weight: next/image would add nothing. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/guide/${lang}/${slug}-${i + 1}.webp`} alt={shot[lang].alt} width={600} height={1304} />
+            {shot.marks.map(([x, y, w, h]) => (
+              <span
+                key={`${x}-${y}`}
+                className={styles.mark}
+                aria-hidden="true"
+                style={{
+                  left: percent(x, SCREEN.width),
+                  top: percent(y, SCREEN.height),
+                  width: percent(w, SCREEN.width),
+                  height: percent(h, SCREEN.height),
+                }}
+              />
+            ))}
+          </div>
+        </figure>
+      ))}
+    </div>
   );
 }
 
@@ -96,8 +134,9 @@ export function GuideArticle({ pages, index, lang }: { pages: GuidePage[]; index
             <h1 className={styles.articleTitle}>{page.title}</h1>
             <p className={styles.lead}>{page.lead}</p>
           </header>
+          <Shots slug={page.slug} lang={lang} />
           <div className={styles.prose}>
-            <Markdown>{page.body}</Markdown>
+            <Markdown remarkPlugins={[remarkGfm]}>{page.body}</Markdown>
           </div>
           <nav className={styles.turn} aria-label={`${t.previous} / ${t.next}`}>
             {previous ? (
