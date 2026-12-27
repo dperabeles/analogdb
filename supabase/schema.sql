@@ -144,7 +144,9 @@ CREATE OR REPLACE FUNCTION "app_private"."camera_model_collisions"("p_from" bigi
    where c.camera_model_id = p_from
      and exists (select 1 from public.cameras d
                   where d.owner_user_id = c.owner_user_id and d.id <> c.id
-                    and d.match_key = public.gear_match_key(tm.name, t.name))
+                    and d.match_key = public.gear_match_key(tm.name, t.name)
+                    and lower(btrim(coalesce(d.nickname, d.serial_number, '')))
+                      = lower(btrim(coalesce(c.nickname, c.serial_number, ''))))
 $$;
 
 
@@ -480,8 +482,8 @@ begin
   if v_model is null then
     return new;
   end if;
-  -- One per model per person (until January), and never the very name of
-  -- another of the person's cameras.
+  -- Never the very same piece twice: another of that model needs its own
+  -- nickname or serial number.
   if exists (
     select 1 from public.cameras o
       join public.camera_models m on m.id = v_model
@@ -489,6 +491,8 @@ begin
      where o.owner_user_id = new.owner_user_id
        and o.id is distinct from new.id
        and (o.camera_model_id = v_model or (o.maker = mf.name and o.model = m.name))
+       and lower(btrim(coalesce(o.nickname, o.serial_number, '')))
+         = lower(btrim(coalesce(new.nickname, new.serial_number, '')))
   ) then
     return new;
   end if;
@@ -1243,6 +1247,28 @@ $$;
 
 
 ALTER FUNCTION "app_private"."film_unit_expired"("p_expiration" "jsonb", "p_declared_fresh" boolean, "p_on" "date") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "app_private"."gear_live"("p_kind" "text", "p_id" bigint, "p_owner" "uuid") RETURNS bigint
+    LANGUAGE "plpgsql" STABLE
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_id bigint := p_id;
+  v_next bigint;
+begin
+  for i in 1..10 loop
+    select kept_id into v_next from public.gear_merges
+     where kind = p_kind and absorbed_id = v_id and owner_user_id = p_owner;
+    exit when not found;
+    v_id := v_next;
+  end loop;
+  return v_id;
+end;
+$$;
+
+
+ALTER FUNCTION "app_private"."gear_live"("p_kind" "text", "p_id" bigint, "p_owner" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "app_private"."goal_created_in_year"("p_created" timestamp with time zone, "p_year" integer) RETURNS boolean
@@ -2258,7 +2284,9 @@ CREATE OR REPLACE FUNCTION "app_private"."lens_model_collisions"("p_from" bigint
    where l.lens_model_id = p_from
      and exists (select 1 from public.lenses d
                   where d.owner_user_id = l.owner_user_id and d.id <> l.id
-                    and d.match_key = public.gear_match_key(tm.name, t.name, tt.name))
+                    and d.match_key = public.gear_match_key(tm.name, t.name, tt.name)
+                    and lower(btrim(coalesce(d.nickname, d.serial_number, '')))
+                      = lower(btrim(coalesce(l.nickname, l.serial_number, ''))))
 $$;
 
 
@@ -2540,6 +2568,8 @@ CREATE TABLE IF NOT EXISTS "public"."lenses" (
     "serial_number" "text",
     "adapted_mounts" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     "lens_model_id" bigint,
+    "nickname" "text",
+    CONSTRAINT "lenses_nickname_check" CHECK ((("nickname" IS NULL) OR (("nickname" = "btrim"("nickname")) AND (("char_length"("nickname") >= 1) AND ("char_length"("nickname") <= 40))))),
     CONSTRAINT "lenses_serial_number_check" CHECK ((("serial_number" IS NULL) OR (("char_length"("btrim"("serial_number")) >= 1) AND ("char_length"("btrim"("serial_number")) <= 64))))
 );
 
@@ -2651,7 +2681,7 @@ begin
   if v_model is null then
     return new;
   end if;
-  -- One per model per person, and never the very name of another of theirs.
+  -- Never the very same piece twice, as with cameras.
   if exists (
     select 1 from public.lenses o
       join public.lens_models m on m.id = v_model
@@ -2661,6 +2691,8 @@ begin
        and o.id is distinct from new.id
        and (o.lens_model_id = v_model
             or o.match_key = public.gear_match_key(mf.name, m.name, mt.name))
+       and lower(btrim(coalesce(o.nickname, o.serial_number, '')))
+         = lower(btrim(coalesce(new.nickname, new.serial_number, '')))
   ) then
     return new;
   end if;
@@ -2866,9 +2898,6 @@ begin
      order by c.id
      for update
   loop
-    continue when exists (
-      select 1 from public.cameras o
-       where o.owner_user_id = r.owner_user_id and o.camera_model_id = p_model);
     begin
       update public.cameras set camera_model_id = p_model where id = r.id;
     exception when unique_violation then
@@ -2932,9 +2961,6 @@ begin
      order by l.id
      for update
   loop
-    continue when exists (
-      select 1 from public.lenses o
-       where o.owner_user_id = r.owner_user_id and o.lens_model_id = p_model);
     begin
       v_moved := app_private.lenses_to_model(array[r.id], p_model, p_keep);
     exception when sqlstate 'P1115' then
@@ -3262,6 +3288,7 @@ declare
 begin
   delete from public.deleted_rows where borrado_en < now() - interval '30 days';
   get diagnostics v_n = row_count;
+  delete from public.gear_merges where merged_at < now() - interval '30 days';
   return v_n;
 end;
 $$;
@@ -3583,6 +3610,7 @@ begin
              'display_name', v_name,
              'maker', old.maker,
              'model', old.model,
+             'nickname', old.nickname,
              'format', old.format,
              'type', old.type,
              'mount', old.mount,
@@ -3597,6 +3625,7 @@ begin
              'display_name', v_name,
              'maker', old.maker,
              'model', old.model,
+             'nickname', old.nickname,
              'mount', old.mount,
              'is_zoom', old.is_zoom,
              'focal_min', old.focal_min,
@@ -3620,6 +3649,13 @@ CREATE OR REPLACE FUNCTION "app_private"."rolls_gear_same_owner"() RETURNS "trig
     SET "search_path" TO ''
     AS $$
 begin
+  -- A piece joined into another means the one that stayed.
+  if new.camera_id is not null and not exists (select 1 from public.cameras c where c.id = new.camera_id) then
+    new.camera_id := app_private.gear_live('camera', new.camera_id, new.owner_user_id);
+  end if;
+  if new.lens_id is not null and not exists (select 1 from public.lenses l where l.id = new.lens_id) then
+    new.lens_id := app_private.gear_live('lens', new.lens_id, new.owner_user_id);
+  end if;
   if new.camera_id is not null and not exists (
     select 1 from public.cameras c
     where c.id = new.camera_id and c.owner_user_id = new.owner_user_id
@@ -5413,7 +5449,9 @@ begin
                       where m.manufacturer_id = p_from
                         and exists (select 1 from public.cameras d
                                      where d.owner_user_id = c.owner_user_id and d.id <> c.id
-                                       and d.match_key = public.gear_match_key(v_into, m.name))
+                                       and d.match_key = public.gear_match_key(v_into, m.name)
+                                       and lower(btrim(coalesce(d.nickname, d.serial_number, '')))
+                                         = lower(btrim(coalesce(c.nickname, c.serial_number, ''))))
                      union
                      select l.owner_user_id
                        from public.lenses l
@@ -5422,7 +5460,9 @@ begin
                       where m.manufacturer_id = p_from
                         and exists (select 1 from public.lenses d
                                      where d.owner_user_id = l.owner_user_id and d.id <> l.id
-                                       and d.match_key = public.gear_match_key(v_into, m.name, mt.name))) p));
+                                       and d.match_key = public.gear_match_key(v_into, m.name, mt.name)
+                                       and lower(btrim(coalesce(d.nickname, d.serial_number, '')))
+                                         = lower(btrim(coalesce(l.nickname, l.serial_number, ''))))) p));
 end;
 $$;
 
@@ -7135,6 +7175,292 @@ COMMENT ON FUNCTION "public"."gear_match_key"("p_maker" "text", "p_model" "text"
 
 
 
+CREATE OR REPLACE FUNCTION "public"."gear_merge"("p_kind" "text", "p_from" bigint, "p_into" bigint, "p_keep_purchase" bigint DEFAULT NULL::bigint) RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_user uuid := app_private.require_approved();
+  v_from jsonb;
+  v_into jsonb;
+  v_name text;
+  v_paid_from public.equipment_purchases;
+  v_paid_into public.equipment_purchases;
+  v_moved jsonb;
+  v_before jsonb;
+  v_after jsonb;
+  v_id uuid;
+begin
+  if p_kind is null or p_kind not in ('camera', 'lens')
+     or p_from is null or p_into is null or p_from = p_into then
+    raise exception 'invalid_input' using errcode = 'P1103';
+  end if;
+  -- Always in the same order, so two at once wait for each other.
+  if p_kind = 'camera' then
+    perform 1 from public.cameras
+     where id in (p_from, p_into) and owner_user_id = v_user order by id for update;
+    select to_jsonb(c) into v_from from public.cameras c where c.id = p_from and c.owner_user_id = v_user;
+    select to_jsonb(c) into v_into from public.cameras c where c.id = p_into and c.owner_user_id = v_user;
+  else
+    perform 1 from public.lenses
+     where id in (p_from, p_into) and owner_user_id = v_user order by id for update;
+    select to_jsonb(l) into v_from from public.lenses l where l.id = p_from and l.owner_user_id = v_user;
+    select to_jsonb(l) into v_into from public.lenses l where l.id = p_into and l.owner_user_id = v_user;
+  end if;
+  if v_from is null or v_into is null then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  -- Two serial numbers are two real pieces.
+  if lower(btrim(v_from ->> 'serial_number')) <> lower(btrim(v_into ->> 'serial_number')) then
+    raise exception 'different_serials' using errcode = 'P1117';
+  end if;
+
+  select * into v_paid_from from public.equipment_purchases
+   where owner_user_id = v_user and kind = p_kind and source_item_id = p_from and voided_at is null
+   for update;
+  select * into v_paid_into from public.equipment_purchases
+   where owner_user_id = v_user and kind = p_kind and source_item_id = p_into and voided_at is null
+   for update;
+  -- One piece was paid once: its owner says which purchase is the real one.
+  if v_paid_from.id is not null and v_paid_into.id is not null
+     and (p_keep_purchase is null or p_keep_purchase not in (p_from, p_into)) then
+    raise exception 'purchase_choice' using errcode = 'P1116';
+  end if;
+
+  -- Written down before moving: afterwards nobody could tell them apart.
+  v_moved := jsonb_build_object(
+    'rolls', coalesce((select jsonb_agg(r.id order by r.id) from public.rolls r
+                        where r.owner_user_id = v_user
+                          and case p_kind when 'camera' then r.camera_id else r.lens_id end = p_from), '[]'),
+    'frames', coalesce((select jsonb_agg(x.id) from public.roll_exposures x
+                          join public.rolls r on r.id = x.roll_id
+                         where p_kind = 'lens' and r.owner_user_id = v_user and x.lens_id = p_from), '[]'),
+    'favorite', exists (select 1 from public.profile_preferences f
+                         where f.user_id = v_user
+                           and case p_kind when 'camera' then f.favorite_camera_id else f.favorite_lens_id end = p_from),
+    'serial', (v_from ->> 'serial_number') is not null and (v_into ->> 'serial_number') is null);
+
+  if p_kind = 'camera' then
+    update public.rolls set camera_id = p_into where camera_id = p_from and owner_user_id = v_user;
+    update public.profile_preferences set favorite_camera_id = p_into
+     where user_id = v_user and favorite_camera_id = p_from;
+  else
+    -- Frames that follow the roll move with it; the rest are moved after.
+    update public.rolls set lens_id = p_into where lens_id = p_from and owner_user_id = v_user;
+    update public.roll_exposures x set lens_id = p_into
+      from public.rolls r
+     where r.id = x.roll_id and r.owner_user_id = v_user and x.lens_id = p_from;
+    update public.profile_preferences set favorite_lens_id = p_into
+     where user_id = v_user and favorite_lens_id = p_from;
+    -- What it was used on keeps fitting: its mounts join the other's list.
+    if v_into ->> 'mount' is not null then
+      v_before := v_into -> 'adapted_mounts';
+      update public.lenses l
+         set adapted_mounts = l.adapted_mounts
+               || array(select jsonb_array_elements_text(v_from -> 'adapted_mounts'))
+               || array_remove(array[app_private.lens_mount_named(v_from ->> 'mount')], null)
+       where l.id = p_into
+      returning to_jsonb(l.adapted_mounts) into v_after;
+      v_moved := v_moved || jsonb_build_object('adapted_before', v_before, 'adapted_after', v_after);
+    end if;
+  end if;
+
+  if v_paid_from.id is not null and v_paid_into.id is not null then
+    if p_keep_purchase = p_from then
+      update public.equipment_purchases
+         set voided_at = now(), version = app_private.next_equipment_version(p_kind, p_into)
+       where id = v_paid_into.id;
+      v_moved := v_moved || jsonb_build_object('voided', v_paid_into.id);
+    else
+      update public.equipment_purchases
+         set voided_at = now(), version = app_private.next_equipment_version(p_kind, p_from)
+       where id = v_paid_from.id;
+      v_moved := v_moved || jsonb_build_object('voided', v_paid_from.id);
+    end if;
+  end if;
+  if v_paid_from.id is not null and v_moved ->> 'voided' is distinct from v_paid_from.id::text then
+    update public.equipment_purchases
+       set camera_id = case p_kind when 'camera' then p_into end,
+           lens_id = case p_kind when 'lens' then p_into end,
+           source_item_id = p_into,
+           version = greatest(version + 1, app_private.next_equipment_version(p_kind, p_into))
+     where id = v_paid_from.id;
+    v_moved := v_moved || jsonb_build_object('purchase', v_paid_from.id);
+  end if;
+
+  v_name := coalesce(nullif(btrim(concat_ws(' ', v_from ->> 'maker', v_from ->> 'model')), ''), '—');
+  if v_from ->> 'nickname' is not null then
+    v_name := v_name || ' · ' || (v_from ->> 'nickname');
+  end if;
+
+  begin
+    if p_kind = 'camera' then
+      delete from public.cameras where id = p_from;
+      if (v_moved ->> 'serial')::boolean then
+        update public.cameras set serial_number = v_from ->> 'serial_number' where id = p_into;
+      end if;
+    else
+      delete from public.lenses where id = p_from;
+      if (v_moved ->> 'serial')::boolean then
+        update public.lenses set serial_number = v_from ->> 'serial_number' where id = p_into;
+      end if;
+    end if;
+  exception when unique_violation then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end;
+
+  insert into public.gear_merges (owner_user_id, kind, kept_id, absorbed_id, absorbed_name, absorbed, moved)
+  values (v_user, p_kind, p_into, p_from, v_name, v_from, v_moved)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."gear_merge"("p_kind" "text", "p_from" bigint, "p_into" bigint, "p_keep_purchase" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."gear_merge_preview"("p_kind" "text", "p_from" bigint, "p_into" bigint) RETURNS "jsonb"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  with pieces as (
+    select id, serial_number from public.cameras
+     where p_kind = 'camera' and id in (p_from, p_into) and owner_user_id = (select auth.uid())
+    union all
+    select id, serial_number from public.lenses
+     where p_kind = 'lens' and id in (p_from, p_into) and owner_user_id = (select auth.uid())
+  ), paid as (
+    select e.source_item_id, jsonb_build_object('amount_minor', e.amount_minor,
+             'currency', e.currency, 'purchased_on', e.purchased_on) as purchase
+      from public.equipment_purchases e
+     where e.owner_user_id = (select auth.uid()) and e.kind = p_kind and e.voided_at is null
+       and e.source_item_id in (p_from, p_into)
+  )
+  select jsonb_build_object(
+    'rolls', (select count(*) from public.rolls r
+               where r.owner_user_id = (select auth.uid())
+                 and case p_kind when 'camera' then r.camera_id else r.lens_id end = p_from),
+    'frames', (select count(*) from public.roll_exposures x join public.rolls r on r.id = x.roll_id
+                where p_kind = 'lens' and r.owner_user_id = (select auth.uid()) and x.lens_id = p_from),
+    'different_serials', (select count(distinct lower(btrim(serial_number))) > 1 from pieces),
+    'from_purchase', (select purchase from paid where source_item_id = p_from),
+    'into_purchase', (select purchase from paid where source_item_id = p_into))
+   where p_kind in ('camera', 'lens') and (select count(*) from pieces) = 2
+$$;
+
+
+ALTER FUNCTION "public"."gear_merge_preview"("p_kind" "text", "p_from" bigint, "p_into" bigint) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."gear_merge_undo"("p_id" "uuid") RETURNS bigint
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_user uuid := app_private.require_approved();
+  m public.gear_merges;
+  v_rolls bigint[];
+begin
+  select * into m from public.gear_merges
+   where id = p_id and owner_user_id = v_user and merged_at > now() - interval '30 days'
+   for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P1109';
+  end if;
+  if m.kind = 'camera' then
+    perform 1 from public.cameras where id = m.kept_id and owner_user_id = v_user for update;
+  else
+    perform 1 from public.lenses where id = m.kept_id and owner_user_id = v_user for update;
+  end if;
+  -- The one that stayed was joined into a third, or deleted.
+  if not found then
+    raise exception 'merge_chain' using errcode = 'P1114';
+  end if;
+  v_rolls := array(select (x)::bigint from jsonb_array_elements_text(m.moved -> 'rolls') x);
+
+  begin
+    if m.kind = 'camera' then
+      if (m.moved ->> 'serial')::boolean then
+        update public.cameras set serial_number = null
+         where id = m.kept_id and serial_number = m.absorbed ->> 'serial_number';
+      end if;
+      perform set_config('app.camera_keep_text', 'on', true);
+      insert into public.cameras overriding system value
+      select (jsonb_populate_record(null::public.cameras, m.absorbed)).*;
+      perform set_config('app.camera_keep_text', '', true);
+    else
+      update public.lenses l
+         set serial_number = case when (m.moved ->> 'serial')::boolean
+                                   and l.serial_number = m.absorbed ->> 'serial_number'
+                                  then null else l.serial_number end,
+             adapted_mounts = case when to_jsonb(l.adapted_mounts) = m.moved -> 'adapted_after'
+                                   then array(select jsonb_array_elements_text(m.moved -> 'adapted_before'))
+                                   else l.adapted_mounts end
+       where l.id = m.kept_id;
+      perform set_config('app.lens_keep_text', 'on', true);
+      insert into public.lenses overriding system value
+      select (jsonb_populate_record(null::public.lenses, m.absorbed)).*;
+      perform set_config('app.lens_keep_text', '', true);
+    end if;
+  exception when unique_violation then
+    raise exception 'gear_collision' using errcode = 'P1115';
+  end;
+  -- It is back: the copy of what was deleted is no longer one.
+  delete from public.deleted_rows
+   where dueno = v_user and fila_id = m.absorbed_id::text
+     and tabla = case m.kind when 'camera' then 'cameras' else 'lenses' end;
+
+  if m.kind = 'camera' then
+    update public.rolls set camera_id = m.absorbed_id
+     where id = any (v_rolls) and camera_id = m.kept_id and owner_user_id = v_user;
+    if (m.moved ->> 'favorite')::boolean then
+      update public.profile_preferences set favorite_camera_id = m.absorbed_id
+       where user_id = v_user and favorite_camera_id = m.kept_id;
+    end if;
+  else
+    update public.rolls set lens_id = m.absorbed_id
+     where id = any (v_rolls) and lens_id = m.kept_id and owner_user_id = v_user;
+    update public.roll_exposures x set lens_id = m.absorbed_id
+      from public.rolls r
+     where r.id = x.roll_id and r.owner_user_id = v_user and x.lens_id = m.kept_id
+       and x.id in (select (f)::uuid from jsonb_array_elements_text(m.moved -> 'frames') f);
+    if (m.moved ->> 'favorite')::boolean then
+      update public.profile_preferences set favorite_lens_id = m.absorbed_id
+       where user_id = v_user and favorite_lens_id = m.kept_id;
+    end if;
+  end if;
+
+  if m.moved ? 'purchase' then
+    update public.equipment_purchases
+       set camera_id = case m.kind when 'camera' then m.absorbed_id end,
+           lens_id = case m.kind when 'lens' then m.absorbed_id end,
+           source_item_id = m.absorbed_id,
+           version = greatest(version + 1, app_private.next_equipment_version(m.kind, m.absorbed_id))
+     where id = (m.moved ->> 'purchase')::uuid and owner_user_id = v_user and source_item_id = m.kept_id;
+  end if;
+  if m.moved ? 'voided' then
+    update public.equipment_purchases e
+       set voided_at = null,
+           camera_id = case m.kind when 'camera' then e.source_item_id end,
+           lens_id = case m.kind when 'lens' then e.source_item_id end,
+           label = case when e.source_item_id = m.absorbed_id then null else e.label end,
+           version = app_private.next_equipment_version(m.kind, e.source_item_id)
+     where e.id = (m.moved ->> 'voided')::uuid and e.owner_user_id = v_user
+       and not exists (select 1 from public.equipment_purchases o
+                        where o.kind = e.kind and o.source_item_id = e.source_item_id
+                          and o.voided_at is null);
+  end if;
+
+  delete from public.gear_merges where id = m.id;
+  return m.absorbed_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."gear_merge_undo"("p_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."gear_normalize_camera"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     AS $$
@@ -8645,6 +8971,11 @@ begin
     new.lens_snapshot := old.lens_snapshot;
   end if;
   if new.lens_id is not null then
+    -- A lens joined into another means the one that stayed.
+    if not exists (select 1 from public.lenses l where l.id = new.lens_id) then
+      new.lens_id := app_private.gear_live('lens', new.lens_id,
+        (select r.owner_user_id from public.rolls r where r.id = new.roll_id));
+    end if;
     -- A phone that was offline may still send the roll's previous lens.
     if new.lens_source = 'roll_default' then
       select l.id into v_roll_lens
@@ -8661,6 +8992,7 @@ begin
       select jsonb_build_object(
                'version', 1,
                'display_name', btrim(concat_ws(' ', l.maker, l.model)),
+               'nickname', l.nickname,
                'mount', l.mount,
                'max_aperture', l.max_aperture,
                'max_aperture_tele', l.max_aperture_tele,
@@ -9639,7 +9971,9 @@ CREATE TABLE IF NOT EXISTS "public"."cameras" (
     "frame_size" "text",
     "camera_model_id" bigint,
     "serial_number" "text",
+    "nickname" "text",
     CONSTRAINT "cameras_frame_size_valid" CHECK ("app_private"."camera_frame_ok"("format", "frame_size")),
+    CONSTRAINT "cameras_nickname_check" CHECK ((("nickname" IS NULL) OR (("nickname" = "btrim"("nickname")) AND (("char_length"("nickname") >= 1) AND ("char_length"("nickname") <= 40))))),
     CONSTRAINT "cameras_serial_number_check" CHECK ((("serial_number" IS NULL) OR (("char_length"("btrim"("serial_number")) >= 1) AND ("char_length"("btrim"("serial_number")) <= 64))))
 );
 
@@ -10295,6 +10629,28 @@ CREATE TABLE IF NOT EXISTS "public"."frame_tags" (
 ALTER TABLE "public"."frame_tags" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."gear_merges" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "owner_user_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "kept_id" bigint NOT NULL,
+    "absorbed_id" bigint NOT NULL,
+    "absorbed_name" "text" NOT NULL,
+    "absorbed" "jsonb" NOT NULL,
+    "moved" "jsonb" NOT NULL,
+    "merged_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "gear_merges_check" CHECK (("kept_id" <> "absorbed_id")),
+    CONSTRAINT "gear_merges_kind_check" CHECK (("kind" = ANY (ARRAY['camera'::"text", 'lens'::"text"])))
+);
+
+
+ALTER TABLE "public"."gear_merges" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."gear_merges" IS 'A piece joined into another of its owner: what it was and what moved, to undo it within 30 days. Written only by gear_merge and gear_merge_undo.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."inbox_accounts" (
     "user_id" "uuid" NOT NULL,
     "activated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
@@ -10867,7 +11223,15 @@ CREATE OR REPLACE VIEW "public"."rolls_flat" WITH ("security_invoker"='true') AS
     "to_char"(("r"."in_lab_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "IN LAB",
     "to_char"(("r"."developed_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "DEVELOPED",
     "to_char"(("r"."archived_on")::timestamp with time zone, 'YYYY-MM-DD'::"text") AS "ARCHIVED",
-    "fs"."process" AS "PROCESS"
+    "fs"."process" AS "PROCESS",
+        CASE
+            WHEN ("c"."id" IS NULL) THEN ("r"."camera_snapshot" ->> 'nickname'::"text")
+            ELSE "c"."nickname"
+        END AS "CAMERA NICKNAME",
+        CASE
+            WHEN ("l"."id" IS NULL) THEN ("r"."lens_snapshot" ->> 'nickname'::"text")
+            ELSE "l"."nickname"
+        END AS "LENS NICKNAME"
    FROM (((((("public"."rolls" "r"
      LEFT JOIN "public"."film_stocks" "fs" ON (("fs"."id" = "r"."film_stock_id")))
      LEFT JOIN "public"."cameras" "c" ON (("c"."id" = "r"."camera_id")))
@@ -11025,11 +11389,6 @@ ALTER TABLE ONLY "public"."camera_models"
 
 
 ALTER TABLE ONLY "public"."cameras"
-    ADD CONSTRAINT "cameras_owner_maker_model_key" UNIQUE ("owner_user_id", "maker", "model");
-
-
-
-ALTER TABLE ONLY "public"."cameras"
     ADD CONSTRAINT "cameras_pkey" PRIMARY KEY ("id");
 
 
@@ -11109,6 +11468,16 @@ ALTER TABLE ONLY "public"."frame_tags"
 
 
 
+ALTER TABLE ONLY "public"."gear_merges"
+    ADD CONSTRAINT "gear_merges_kind_absorbed_id_key" UNIQUE ("kind", "absorbed_id");
+
+
+
+ALTER TABLE ONLY "public"."gear_merges"
+    ADD CONSTRAINT "gear_merges_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."inbox_accounts"
     ADD CONSTRAINT "inbox_accounts_pkey" PRIMARY KEY ("user_id");
 
@@ -11176,11 +11545,6 @@ ALTER TABLE ONLY "public"."lens_models"
 
 ALTER TABLE ONLY "public"."lens_mounts"
     ADD CONSTRAINT "lens_mounts_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."lenses"
-    ADD CONSTRAINT "lenses_owner_user_id_maker_model_mount_key" UNIQUE ("owner_user_id", "maker", "model", "mount");
 
 
 
@@ -11312,7 +11676,7 @@ CREATE INDEX "cameras_camera_model_idx" ON "public"."cameras" USING "btree" ("ca
 
 
 
-CREATE UNIQUE INDEX "cameras_owner_match_key_idx" ON "public"."cameras" USING "btree" ("owner_user_id", "match_key");
+CREATE UNIQUE INDEX "cameras_owner_piece_idx" ON "public"."cameras" USING "btree" ("owner_user_id", "match_key", "lower"("btrim"(COALESCE("nickname", "serial_number", ''::"text"))));
 
 
 
@@ -11416,6 +11780,10 @@ CREATE INDEX "finance_preferences_default_currency_idx" ON "public"."finance_pre
 
 
 
+CREATE INDEX "gear_merges_kept_idx" ON "public"."gear_merges" USING "btree" ("owner_user_id", "kind", "kept_id");
+
+
+
 CREATE INDEX "idx_frame_tags_roll_id" ON "public"."frame_tags" USING "btree" ("roll_id");
 
 
@@ -11508,11 +11876,11 @@ CREATE INDEX "lenses_lens_model_idx" ON "public"."lenses" USING "btree" ("lens_m
 
 
 
-CREATE UNIQUE INDEX "lenses_owner_match_key_idx" ON "public"."lenses" USING "btree" ("owner_user_id", "match_key");
-
-
-
 CREATE INDEX "lenses_owner_mount_idx" ON "public"."lenses" USING "btree" ("owner_user_id", "mount");
+
+
+
+CREATE UNIQUE INDEX "lenses_owner_piece_idx" ON "public"."lenses" USING "btree" ("owner_user_id", "match_key", "lower"("btrim"(COALESCE("nickname", "serial_number", ''::"text"))));
 
 
 
@@ -11734,7 +12102,7 @@ CREATE OR REPLACE TRIGGER "lenses_adapted_mounts" BEFORE INSERT OR UPDATE OF "ad
 
 
 
-CREATE OR REPLACE TRIGGER "lenses_frames_follow" AFTER UPDATE ON "public"."lenses" FOR EACH ROW WHEN ((((((("old"."maker" IS DISTINCT FROM "new"."maker") OR ("old"."model" IS DISTINCT FROM "new"."model")) OR ("old"."mount" IS DISTINCT FROM "new"."mount")) OR ("old"."is_zoom" IS DISTINCT FROM "new"."is_zoom")) OR ("old"."max_aperture" IS DISTINCT FROM "new"."max_aperture")) OR ("old"."max_aperture_tele" IS DISTINCT FROM "new"."max_aperture_tele"))) EXECUTE FUNCTION "app_private"."lens_frames_follow"();
+CREATE OR REPLACE TRIGGER "lenses_frames_follow" AFTER UPDATE ON "public"."lenses" FOR EACH ROW WHEN ((("old"."maker" IS DISTINCT FROM "new"."maker") OR ("old"."model" IS DISTINCT FROM "new"."model") OR ("old"."nickname" IS DISTINCT FROM "new"."nickname") OR ("old"."mount" IS DISTINCT FROM "new"."mount") OR ("old"."is_zoom" IS DISTINCT FROM "new"."is_zoom") OR ("old"."max_aperture" IS DISTINCT FROM "new"."max_aperture") OR ("old"."max_aperture_tele" IS DISTINCT FROM "new"."max_aperture_tele"))) EXECUTE FUNCTION "app_private"."lens_frames_follow"();
 
 
 
@@ -12140,6 +12508,11 @@ ALTER TABLE ONLY "public"."finance_preferences"
 
 ALTER TABLE ONLY "public"."finance_preferences"
     ADD CONSTRAINT "finance_preferences_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."gear_merges"
+    ADD CONSTRAINT "gear_merges_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
 
 
 
@@ -12619,6 +12992,15 @@ CREATE POLICY "finance_preferences_select_own" ON "public"."finance_preferences"
 
 
 ALTER TABLE "public"."frame_tags" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."gear_merges" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "gear_merges_select_own" ON "public"."gear_merges" FOR SELECT TO "authenticated" USING ((("owner_user_id" = ( SELECT "auth"."uid"() AS "uid")) AND (EXISTS ( SELECT 1
+   FROM "public"."profiles" "p"
+  WHERE (("p"."user_id" = ( SELECT "auth"."uid"() AS "uid")) AND ("p"."status" = 'approved'::"text"))))));
+
 
 
 CREATE POLICY "identity_insert_preferences" ON "public"."profile_preferences" FOR INSERT TO "analog_profile_identity_executor" WITH CHECK (("user_id" = ( SELECT "app_private"."current_request_user"() AS "current_request_user")));
@@ -13103,6 +13485,11 @@ REVOKE ALL ON FUNCTION "app_private"."film_stocks_manufacturer"() FROM PUBLIC;
 
 
 REVOKE ALL ON FUNCTION "app_private"."film_unit_expired"("p_expiration" "jsonb", "p_declared_fresh" boolean, "p_on" "date") FROM PUBLIC;
+
+
+
+REVOKE ALL ON FUNCTION "app_private"."gear_live"("p_kind" "text", "p_id" bigint, "p_owner" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "app_private"."gear_live"("p_kind" "text", "p_id" bigint, "p_owner" "uuid") TO "authenticated";
 
 
 
@@ -13966,6 +14353,24 @@ GRANT ALL ON FUNCTION "public"."gear_match_key"("p_maker" "text", "p_model" "tex
 
 
 
+REVOKE ALL ON FUNCTION "public"."gear_merge"("p_kind" "text", "p_from" bigint, "p_into" bigint, "p_keep_purchase" bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."gear_merge"("p_kind" "text", "p_from" bigint, "p_into" bigint, "p_keep_purchase" bigint) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."gear_merge"("p_kind" "text", "p_from" bigint, "p_into" bigint, "p_keep_purchase" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."gear_merge_preview"("p_kind" "text", "p_from" bigint, "p_into" bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."gear_merge_preview"("p_kind" "text", "p_from" bigint, "p_into" bigint) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."gear_merge_preview"("p_kind" "text", "p_from" bigint, "p_into" bigint) TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+REVOKE ALL ON FUNCTION "public"."gear_merge_undo"("p_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."gear_merge_undo"("p_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."gear_merge_undo"("p_id" "uuid") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
 GRANT ALL ON FUNCTION "public"."gear_normalize_camera"() TO "anon";
 GRANT ALL ON FUNCTION "public"."gear_normalize_camera"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."gear_normalize_camera"() TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
@@ -14557,6 +14962,11 @@ GRANT ALL ON TABLE "public"."finance_preferences" TO "service_role"; -- secret-s
 
 
 GRANT ALL ON TABLE "public"."frame_tags" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+
+
+
+GRANT ALL ON TABLE "public"."gear_merges" TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
+GRANT SELECT ON TABLE "public"."gear_merges" TO "authenticated";
 
 
 

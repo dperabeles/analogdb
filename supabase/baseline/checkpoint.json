@@ -2,13 +2,13 @@
   "formatVersion": 1,
   "recordedAt": "2026-12-27",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "86e4039b3cf4d50e32077ca7a6d00cb5a8ee1e9b",
-  "latestMigration": "20261227000000_admin_inbox_gear.sql",
+  "sourceBaseCommit": "367faa09b83872735ba940c3238aec683c4fcb11",
+  "latestMigration": "20261227010000_gear_twins_and_merge.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 603296,
-      "sha256": "e8ae87e34b8ce60bbd77e7752cecd787a9186f901a0d95a4605e7ae5dbbe613d"
+      "bytes": 623322,
+      "sha256": "a0f517c39a5771cfee4f022f8c48668ef94016f942f5272b0edcff6493c99a0b"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
