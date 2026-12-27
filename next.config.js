@@ -8,6 +8,8 @@ const nextConfig = {
     "/terms": ["./src/content/legal/**"],
     "/cookies": ["./src/content/legal/**"],
     "/credits": ["./src/content/legal/**"],
+    "/guide": ["./src/content/guide/**"],
+    "/guide/[slug]": ["./src/content/guide/**"],
   },
 };
 

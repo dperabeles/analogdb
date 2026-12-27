@@ -1,0 +1,366 @@
+/* The feature guide, in Contacto v38. The tokens (--bg, --line, --accent…)
+   come from .landing, which SiteShell sets. */
+
+/* ---------- cover ---------- */
+
+.index {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 64px 34px 72px;
+}
+
+.cover {
+  margin-bottom: 44px;
+}
+
+.eyebrow {
+  display: inline-block;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.coverTitle {
+  margin: 12px 0 0;
+  max-width: 12em;
+  font-size: clamp(42px, 6vw, 72px);
+  line-height: 0.98;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+
+.coverTitle em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+/* A contact sheet: frames share their edges. */
+.sheet {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.sheet li {
+  display: flex;
+}
+
+.frame {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 208px;
+  padding: 14px 16px 18px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  transition: background-color var(--fast) var(--ease);
+}
+
+.frame:hover {
+  background: var(--deep);
+}
+
+.frameNo {
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+
+.frameTitle {
+  padding-top: 40px;
+  font-size: 23px;
+  line-height: 1.08;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.frameLead {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ---------- one page ---------- */
+
+.reader {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 34px 72px;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 72px;
+  align-items: start;
+}
+
+.side {
+  position: sticky;
+  top: 24px;
+  background: var(--bg);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  background: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-text) !important;
+}
+
+.sideList {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.sideList a {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: baseline;
+  padding: 9px 8px 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.sideList a span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sideList a:hover {
+  color: var(--text);
+}
+
+.sideList a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.article {
+  max-width: 640px;
+}
+
+.article > header,
+.prose,
+.turn {
+  background: var(--bg);
+}
+
+.articleNo {
+  display: block;
+  font-size: 44px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+
+.articleTitle {
+  margin: 14px 0 0;
+  font-size: clamp(36px, 5vw, 56px);
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+.lead {
+  margin: 20px 0 0;
+  font-size: 19px;
+  line-height: 1.45;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--soft);
+}
+
+.prose {
+  margin-top: 36px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--soft);
+}
+
+.prose h2 {
+  margin: 34px 0 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.prose p {
+  margin: 0 0 14px;
+}
+
+.prose strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.prose li {
+  position: relative;
+  margin: 0 0 8px;
+  padding-left: 26px;
+}
+
+.prose ul li::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+}
+
+.prose ol li::before {
+  counter-increment: step;
+  content: counter(step);
+  position: absolute;
+  left: 2px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.turn {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line);
+}
+
+.turn a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  transition: background-color var(--fast) var(--ease);
+}
+
+.turn a:hover {
+  background: var(--deep);
+}
+
+.turnNext {
+  border-left: 1px solid var(--line);
+  text-align: right;
+}
+
+.turnLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.turnTitle {
+  font-size: 18px;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.help {
+  margin: 28px 0 0;
+  width: fit-content;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.help a {
+  white-space: nowrap;
+  color: var(--accent-text) !important;
+}
+
+@media (max-width: 860px) {
+  .index {
+    padding: 40px 22px 56px;
+  }
+
+  .sheet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The cover already lists the pages: here only the way back to it. */
+  .reader {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px 22px 56px;
+  }
+
+  .side {
+    position: static;
+  }
+
+  .sideList {
+    display: none;
+  }
+}
+
+/* On a phone the sheet turns into a list, one line of film. */
+@media (max-width: 560px) {
+  .cover {
+    margin-bottom: 30px;
+  }
+
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .frame {
+    display: grid;
+    grid-template-columns: 46px 1fr;
+    align-items: baseline;
+    min-height: 0;
+    padding: 14px 14px 16px 12px;
+  }
+
+  .frameNo {
+    font-size: 24px;
+  }
+
+  .frameTitle {
+    padding-top: 0;
+    font-size: 21px;
+  }
+
+  .frameLead {
+    grid-column: 2;
+    margin-top: 5px;
+  }
+}
