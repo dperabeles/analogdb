@@ -194,6 +194,51 @@
   color: var(--soft);
 }
 
+/* Captions first, so they are read before a screen taller than the window;
+   both rows are shared, so the screens start at the same height. */
+.shots {
+  margin-top: 34px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 290px));
+  grid-template-rows: auto auto;
+  column-gap: 26px;
+}
+
+.shot {
+  margin: 0;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 10px;
+}
+
+.shot figcaption {
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.screen {
+  position: relative;
+  align-self: start;
+  border: 1px solid var(--line);
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* What to tap. It stands clear of the button, which may be red too. */
+.mark {
+  position: absolute;
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
 .prose {
   margin-top: 36px;
   font-size: 16px;
@@ -252,6 +297,35 @@
   left: 2px;
   font-weight: 600;
   color: var(--accent-text);
+}
+
+.prose table {
+  width: 100%;
+  margin: 0 0 18px;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.prose th,
+.prose td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  border-bottom-color: var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.prose td:first-child {
+  width: 34%;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .turn {
@@ -340,6 +414,21 @@
 
   .sheet {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One screen and part of the next: it shows there is more to the side. */
+  .shots {
+    margin-inline: -22px;
+    padding: 0 22px 12px;
+    grid-template-columns: repeat(2, 66vw);
+    column-gap: 18px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 22px;
+  }
+
+  .shot {
+    scroll-snap-align: start;
   }
 
   .frame {

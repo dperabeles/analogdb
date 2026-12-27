@@ -1,0 +1,146 @@
+{
+  "add-a-film": [
+    {
+      "marks": [[321, 1390, 79, 108]],
+      "es": { "alt": "Pantalla de Inicio con el botón Nuevo marcado, al centro de la barra de abajo.", "caption": "Nuevo está al centro de la barra de abajo." },
+      "en": { "alt": "Home screen with the New button marked, in the middle of the bottom bar.", "caption": "New is in the middle of the bottom bar." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Paso 2 de 5, Film: los tres más usados, el inventario, el buscador, las exposiciones y el push o pull.", "caption": "El paso 2: elige el film y sus exposiciones." },
+      "en": { "alt": "Step 2 of 5, Film: the three most used, your stock, the search box, exposures and push or pull.", "caption": "Step 2: choose the film and its exposures." }
+    }
+  ],
+  "roll-to-lab": [
+    {
+      "marks": [[221, 1444, 464, 86]],
+      "es": { "alt": "Ficha de un film por revelar con el botón Enviar a laboratorio marcado, abajo.", "caption": "El botón de la ficha pasa el film al siguiente estado." },
+      "en": { "alt": "The page of a film to develop with the Send to laboratory button marked, at the bottom.", "caption": "The button on its page moves the film to the next status." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Pregunta ¿Dónde lo dejas?, con el laboratorio de revelado, el de escaneo y el costo.", "caption": "Al enviarlo, anotas el laboratorio y lo que pagaste." },
+      "en": { "alt": "The question Where do you leave it?, with the developing lab, the scanning lab and the cost.", "caption": "When you send it, note the lab and what you paid." }
+    }
+  ],
+  "frames": [
+    {
+      "marks": [[151, 1028, 93, 79], [466, 1137, 212, 79]],
+      "es": { "alt": "Ficha de un film en cámara con el botón +1 y la pestaña Fotogramas marcados.", "caption": "+1 cuenta una foto. Los datos van en Fotogramas." },
+      "en": { "alt": "The page of a film in camera with the +1 button and the Frames tab marked.", "caption": "+1 counts a photo. The details go in Frames." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Fotograma 15 abierto: apertura, velocidad, lente, ubicación, flash, tripié, filtros y nota.", "caption": "Un fotograma abierto, con todo lo que puedes anotar." },
+      "en": { "alt": "Frame 15 open: aperture, shutter, lens, location, flash, tripod, filters and note.", "caption": "An open frame, with everything you can note." }
+    }
+  ],
+  "cameras-lenses": [
+    {
+      "marks": [[202, 508, 317, 79]],
+      "es": { "alt": "Inventario con las pestañas Cámaras y Lentes marcadas y la lista de lentes debajo.", "caption": "Las pestañas Cámaras y Lentes, en Inventario." },
+      "en": { "alt": "Inventory with the Cameras and Lenses tabs marked and the list of lenses below.", "caption": "The Cameras and Lenses tabs, in Inventory." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Ficha de un lente desplegada: montura, tipo, distancia focal, apertura máxima, estado y el botón Editar.", "caption": "Toca una pieza para ver sus datos y editarla." },
+      "en": { "alt": "A lens opened: mount, type, focal length, maximum aperture, status and the Edit button.", "caption": "Tap a piece to see its details and edit it." }
+    }
+  ],
+  "film-inventory": [
+    {
+      "marks": [[43, 608, 635, 79]],
+      "es": { "alt": "Inventario en la pestaña Film, con el botón Añadir film marcado.", "caption": "Añadir film, en la pestaña Film de Inventario." },
+      "en": { "alt": "Inventory on the Film tab, with the Add film button marked.", "caption": "Add film, on the Film tab of Inventory." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Un film desplegado: cuatro unidades frescas, su caducidad, el precio por unidad y el registro de compras.", "caption": "Toca un film para ver su caducidad y su precio." },
+      "en": { "alt": "A film opened: four fresh units, their expiration, the price per unit and the purchase record.", "caption": "Tap a film to see its expiration and its price." }
+    }
+  ],
+  "costs": [
+    {
+      "marks": [[43, 1197, 635, 93]],
+      "es": { "alt": "Ficha de un film en la parte Costos de este film, con Registrar o editar costos marcado.", "caption": "Los costos de un film están al final de su ficha." },
+      "en": { "alt": "The page of a film at Costs for this film, with Record or edit costs marked.", "caption": "The costs of a film are at the end of its page." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Stats en la pestaña Gastos: moneda, periodo, total y una gráfica por mes.", "caption": "El total y cada mes, en Stats, pestaña Gastos." },
+      "en": { "alt": "Stats on the Expenses tab: currency, period, total and a chart by month.", "caption": "The total and each month, in Stats, Expenses tab." }
+    }
+  ],
+  "places-map": [
+    {
+      "marks": [[70, 782, 586, 172]],
+      "es": { "alt": "Fotograma 25 abierto con las tres formas de poner la ubicación marcadas: Donde estoy, Elegir en el mapa e Igual que el 24.", "caption": "Las tres formas de poner la ubicación." },
+      "en": { "alt": "Frame 25 open with the three ways to set the location marked: Where I am, Pick on the map and Same as 24.", "caption": "The three ways to set the location." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Mapa de Oaxaca con los fotogramas de un film agrupados por lugar.", "caption": "El mapa de un film, con sus fotogramas por lugar." },
+      "en": { "alt": "Map of Oaxaca with the frames of a film grouped by place.", "caption": "The map of a film, with its frames by place." }
+    }
+  ],
+  "stats": [
+    {
+      "marks": [[428, 1405, 136, 102]],
+      "es": { "alt": "Stats en la pestaña Actividad: el resumen, la gráfica por mes y los formatos. Stats está marcado en la barra de abajo.", "caption": "Stats, en la barra de abajo." },
+      "en": { "alt": "Stats on the Activity tab: the summary, the chart by month and the formats. Stats is marked in the bottom bar.", "caption": "Stats, in the bottom bar." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Más abajo en Stats: frescos y expirados, los cinco stocks favoritos y las cámaras más usadas.", "caption": "Más abajo, lo que más usas." },
+      "en": { "alt": "Further down in Stats: fresh and expired, the five favorite stocks and the most-used cameras.", "caption": "Further down, what you use the most." }
+    }
+  ],
+  "goals-challenges": [
+    {
+      "marks": [[43, 639, 635, 68]],
+      "es": { "alt": "Mi perfil con Meta anual marcada: 14 de 24 films terminados en 2026.", "caption": "Meta anual, en Mi perfil. Los logros están más abajo." },
+      "en": { "alt": "My profile with Annual goal marked: 14 of 24 films finished in 2026.", "caption": "Annual goal, in My profile. Achievements are further down." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Logros en la pestaña Retos: el reto de diciembre, el de invierno y el del año, con el botón Apuntarme.", "caption": "Los retos del mes, de la temporada y del año." },
+      "en": { "alt": "Achievements on the Challenges tab: the December, winter and year challenges, with the Sign me up button.", "caption": "The challenges of the month, the season and the year." }
+    }
+  ],
+  "calendar": [
+    {
+      "marks": [[361, 350, 317, 79]],
+      "es": { "alt": "Film en lista, con la pestaña Calendario marcada arriba.", "caption": "Calendario, arriba en Film." },
+      "en": { "alt": "Film as a list, with the Calendar tab marked at the top.", "caption": "Calendar, at the top of Film." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Calendario con los films de diciembre y noviembre de 2026, ordenados por día.", "caption": "Tus films por mes y por día." },
+      "en": { "alt": "Calendar with the films of December and November 2026, ordered by day.", "caption": "Your films by month and by day." }
+    }
+  ],
+  "notices": [
+    {
+      "marks": [[517, 126, 78, 79]],
+      "es": { "alt": "Pantalla de Inicio con la campana marcada arriba. Tiene un punto rojo.", "caption": "La campana, arriba. El punto dice que hay algo sin leer." },
+      "en": { "alt": "Home screen with the bell marked at the top. It has a red dot.", "caption": "The bell, at the top. The dot means something is unread." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Buzón con dos avisos sin leer: dos films por revelar y un film sin laboratorio.", "caption": "Tu buzón, con dos avisos sin leer." },
+      "en": { "alt": "Inbox with two unread notices: two films to develop and a film with no lab.", "caption": "Your inbox, with two unread notices." }
+    }
+  ],
+  "export-delete": [
+    {
+      "marks": [[43, 296, 635, 117], [43, 967, 635, 102]],
+      "es": { "alt": "Ajustes con Exportar archivo y Eliminar cuenta marcados.", "caption": "Las dos opciones, en Ajustes." },
+      "en": { "alt": "Settings with Export archive and Delete account marked.", "caption": "Both options, in Settings." }
+    },
+    {
+      "marks": [],
+      "es": { "alt": "Pregunta ¿En qué formato?, con las opciones JSON completo y CSV para Excel.", "caption": "Al exportar, eliges el formato." },
+      "en": { "alt": "The question Which format?, with the options JSON complete and CSV for Excel.", "caption": "When you export, you choose the format." }
+    }
+  ]
+}
