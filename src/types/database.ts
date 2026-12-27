@@ -120,6 +120,7 @@ export type Database = {
       cameras: {
         Row: {
           id: number;
+          match_key: string;
           maker: string | null;
           model: string | null;
           format: string | null;
@@ -162,6 +163,7 @@ export type Database = {
       lenses: {
         Row: {
           id: number;
+          match_key: string;
           maker: string;
           model: string;
           mount: string | null;
