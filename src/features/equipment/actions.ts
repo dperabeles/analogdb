@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentAccessProfile } from "@/features/auth/profile";
 import { cameraFrameSize } from "@/features/equipment/frame-size";
+import { gearKey, pickPiece } from "@/features/equipment/piece";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 
@@ -91,17 +92,17 @@ export async function saveCameraAction(formData: FormData) {
   };
 
   const supabase = await createServerSupabaseClient();
+  const updateRow: CameraUpdate = {
+    maker: row.maker,
+    model: row.model,
+    format: row.format,
+    frame_size: row.frame_size,
+    type: row.type,
+    mount: row.mount,
+    supports_interchangeable_lenses: row.supports_interchangeable_lenses,
+    show_in_quick_mode: row.show_in_quick_mode
+  };
   if (id) {
-    const updateRow: CameraUpdate = {
-      maker: row.maker,
-      model: row.model,
-      format: row.format,
-      frame_size: row.frame_size,
-      type: row.type,
-      mount: row.mount,
-      supports_interchangeable_lenses: row.supports_interchangeable_lenses,
-      show_in_quick_mode: row.show_in_quick_mode
-    };
     const { error } = await supabase
       .from("cameras")
       .update(updateRow)
@@ -109,7 +110,16 @@ export async function saveCameraAction(formData: FormData) {
       .eq("id", id);
     if (error) throw error;
   } else {
-    const { error } = await supabase.from("cameras").upsert(row, { onConflict: "owner_user_id,maker,model" });
+    const { data: same, error: lookupError } = await supabase
+      .from("cameras")
+      .select("id")
+      .eq("owner_user_id", profile.userId)
+      .eq("match_key", gearKey(row.maker ?? null, row.model ?? null));
+    if (lookupError) throw lookupError;
+    const existing = pickPiece(same || []);
+    const { error } = existing === null
+      ? await supabase.from("cameras").insert(row)
+      : await supabase.from("cameras").update(updateRow).eq("owner_user_id", profile.userId).eq("id", existing);
     if (error) throw error;
   }
 
@@ -129,13 +139,13 @@ export async function saveLensAction(formData: FormData) {
   };
 
   const supabase = await createServerSupabaseClient();
+  const updateRow: LensUpdate = {
+    maker: row.maker,
+    model: row.model,
+    mount: row.mount,
+    show_in_quick_mode: row.show_in_quick_mode
+  };
   if (id) {
-    const updateRow: LensUpdate = {
-      maker: row.maker,
-      model: row.model,
-      mount: row.mount,
-      show_in_quick_mode: row.show_in_quick_mode
-    };
     const { error } = await supabase
       .from("lenses")
       .update(updateRow)
@@ -143,7 +153,16 @@ export async function saveLensAction(formData: FormData) {
       .eq("id", id);
     if (error) throw error;
   } else {
-    const { error } = await supabase.from("lenses").upsert(row, { onConflict: "owner_user_id,maker,model,mount" });
+    const { data: same, error: lookupError } = await supabase
+      .from("lenses")
+      .select("id")
+      .eq("owner_user_id", profile.userId)
+      .eq("match_key", gearKey(row.maker, row.model, row.mount ?? null));
+    if (lookupError) throw lookupError;
+    const existing = pickPiece(same || []);
+    const { error } = existing === null
+      ? await supabase.from("lenses").insert(row)
+      : await supabase.from("lenses").update(updateRow).eq("owner_user_id", profile.userId).eq("id", existing);
     if (error) throw error;
   }
 
