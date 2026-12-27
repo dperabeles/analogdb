@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { AccessLang } from "@/features/auth/access-lang";
 import { Mark, instrument } from "@/features/auth/contacto-access";
 import { CamerasCard, FilmCard, FramesCard, InventoryCard, ProcessCard, StatsCard } from "./app-replicas";
@@ -30,10 +32,19 @@ function SectionHead({ index, section, title }: { index: string; section: string
   );
 }
 
-/// The home page in Contacto v38: a contact sheet of the product. Each
-/// section is a numbered frame; motion follows the app (cascade, wipe,
-/// tab rule, rolling numbers, growing bars) and plays once.
-export function Landing({ t, lang, metrics }: { t: LandingCopy; lang: AccessLang; metrics: LandingMetrics | null }) {
+/// The frame every public page in Contacto shares: tokens, dots and header.
+/// [path] is the page itself, for the link to the other language.
+export function SiteShell({
+  t,
+  lang,
+  path = "/",
+  children,
+}: {
+  t: LandingCopy;
+  lang: AccessLang;
+  path?: string;
+  children: ReactNode;
+}) {
   const other = lang === "es" ? "en" : "es";
 
   return (
@@ -41,7 +52,7 @@ export function Landing({ t, lang, metrics }: { t: LandingCopy; lang: AccessLang
       <div className={styles.dots} aria-hidden="true" />
 
       <header className={styles.top}>
-        <a className={styles.brand} href={lang === "es" ? "/" : "/?lang=en"} aria-label="analog archive">
+        <a className={styles.brand} href={path === "/" && lang === "es" ? "/" : `/?lang=${lang}`} aria-label="analog archive">
           <span className={styles.brandMark}>
             <Mark />
           </span>
@@ -52,7 +63,7 @@ export function Landing({ t, lang, metrics }: { t: LandingCopy; lang: AccessLang
           </span>
         </a>
         <nav className={styles.topNav}>
-          <a href={`/?lang=${other}`} hrefLang={other} aria-label={t.nav.switchLabel} className={styles.lang}>
+          <a href={`${path}?lang=${other}`} hrefLang={other} aria-label={t.nav.switchLabel} className={styles.lang}>
             {t.nav.switchLang}
           </a>
           {/* The web app is paused (Diego, 17-nov): «Entrar» stays, inactive. */}
@@ -62,6 +73,47 @@ export function Landing({ t, lang, metrics }: { t: LandingCopy; lang: AccessLang
         </nav>
       </header>
 
+      {children}
+    </div>
+  );
+}
+
+export function SiteFooter({ t, lang }: { t: LandingCopy; lang: AccessLang }) {
+  return (
+    <footer className={styles.footer}>
+      <nav className={styles.footerNav}>
+        <a href={`/guide?lang=${lang}`}>{t.footer.guide}</a>
+        <a href="/privacy">{t.footer.privacy}</a>
+        <a href="/terms">{t.footer.terms}</a>
+        <a href="/cookies">{t.footer.cookies}</a>
+        <a href="/credits">{t.footer.credits}</a>
+        <a href="/contact">{t.footer.contact}</a>
+        <a href="mailto:hello@analog-archive.com">hello@analog-archive.com</a>
+        <a href="https://instagram.com/analog.archive.app" target="_blank" rel="noopener noreferrer">
+          @analog.archive.app
+        </a>
+      </nav>
+      <p className={styles.footerBy}>
+        {t.footer.by}{" "}
+        <a
+          href="https://www.instagram.com/perabeles.jpg?igsh=MXg1dXczaDgwaWJobg%3D%3D&utm_source=qr"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Diego Perabeles
+        </a>{" "}
+        · {t.footer.place} · © {new Date().getFullYear()}
+      </p>
+    </footer>
+  );
+}
+
+/// The home page in Contacto v38: a contact sheet of the product. Each
+/// section is a numbered frame; motion follows the app (cascade, wipe,
+/// tab rule, rolling numbers, growing bars) and plays once.
+export function Landing({ t, lang, metrics }: { t: LandingCopy; lang: AccessLang; metrics: LandingMetrics | null }) {
+  return (
+    <SiteShell t={t} lang={lang}>
       <main>
         {/* hero */}
         <section className={styles.hero}>
@@ -238,30 +290,7 @@ export function Landing({ t, lang, metrics }: { t: LandingCopy; lang: AccessLang
         </section>
       </main>
 
-      <footer className={styles.footer}>
-        <nav className={styles.footerNav}>
-          <a href="/privacy">{t.footer.privacy}</a>
-          <a href="/terms">{t.footer.terms}</a>
-          <a href="/cookies">{t.footer.cookies}</a>
-          <a href="/credits">{t.footer.credits}</a>
-          <a href="/contact">{t.footer.contact}</a>
-          <a href="mailto:hello@analog-archive.com">hello@analog-archive.com</a>
-          <a href="https://instagram.com/analog.archive.app" target="_blank" rel="noopener noreferrer">
-            @analog.archive.app
-          </a>
-        </nav>
-        <p className={styles.footerBy}>
-          {t.footer.by}{" "}
-          <a
-            href="https://www.instagram.com/perabeles.jpg?igsh=MXg1dXczaDgwaWJobg%3D%3D&utm_source=qr"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Diego Perabeles
-          </a>{" "}
-          · {t.footer.place} · © {new Date().getFullYear()}
-        </p>
-      </footer>
-    </div>
+      <SiteFooter t={t} lang={lang} />
+    </SiteShell>
   );
 }

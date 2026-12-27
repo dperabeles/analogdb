@@ -162,6 +162,7 @@ const es = {
   },
   footer: {
     by: "Un proyecto de",
+    guide: "Guía de funciones",
     privacy: "Privacidad",
     terms: "Términos",
     cookies: "Cookies",
@@ -333,6 +334,7 @@ const en: LandingCopy = {
   },
   footer: {
     by: "A project by",
+    guide: "Feature guide",
     privacy: "Privacy",
     terms: "Terms",
     cookies: "Cookies",
