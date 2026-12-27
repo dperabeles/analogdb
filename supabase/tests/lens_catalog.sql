@@ -174,7 +174,11 @@ begin
 
   -- A second of the same model is skipped, and leaves the list of the panel.
   perform pg_temp.como(a);
-  insert into public.lenses (owner_user_id, maker, model, mount) values (a, 'Kmz Lentes', 'Helios viejo', 'Prueba K') returning id into l3;
+  -- With the serial of the first: nothing tells them apart.
+  insert into public.lenses (owner_user_id, maker, model, mount, serial_number)
+  values (a, 'Kmz Lentes', 'Helios viejo', 'Prueba K',
+          (select o.serial_number from public.lenses o where o.owner_user_id = a and o.lens_model_id = h44))
+  returning id into l3;
   perform pg_temp.yo();
   perform pg_temp.como(b);
   update public.lenses set model = 'helios  viejo', adapted_mounts = '{}' where id = l5;

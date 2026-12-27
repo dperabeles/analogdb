@@ -44,8 +44,10 @@ begin
   perform pg_temp.yo();
 
   -- Someone who types the same later still shows.
-  insert into public.lenses (owner_user_id, maker, model, mount)
-  values (a, 'Prueba Oculta', 'X-vieja', 'Prueba OK') returning id into l_b2;
+  -- With the serial of the other: nothing tells them apart.
+  insert into public.lenses (owner_user_id, maker, model, mount, serial_number)
+  select a, 'Prueba Oculta', 'X-vieja', 'Prueba OK', serial_number
+    from public.lenses where id = l_a returning id into l_b2;
   perform pg_temp.como(adm);
   assert (select lenses from public.admin_unmatched_lenses() where maker = 'Prueba Oculta' and mount = 'Prueba OK') = 1, 'a new one shows';
   perform public.admin_lens_match_undo((res ->> 'batch')::uuid);
