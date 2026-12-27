@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-26",
+  "recordedAt": "2026-12-27",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "db103131a109b702879e85cb5ce77a9752e8d477",
-  "latestMigration": "20261226070000_lens_match_hide.sql",
+  "sourceBaseCommit": "ae34f932da3facc36da77e1a9b107e6a8527989a",
+  "latestMigration": "20261226090000_lens_catalog_rangefinder_exakta.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
       "bytes": 602845,
-      "sha256": "2560f5c6ca1e3ab56fb86479e3edcd2b4d0ad8b0c37ed28ffed65e2c9a68360e"
+      "sha256": "91922029498551d70525218aac969fafd3b143de2913b73fd8053abdb1bf009d"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",
