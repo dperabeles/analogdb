@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentAccessProfile } from "@/features/auth/profile";
+import { gearKey, pickPiece } from "@/features/equipment/piece";
 import {
   changedRollFields,
   formatStorageValue,
@@ -82,26 +83,51 @@ async function resolveFilmStock(manufacturerValue: string | null, nameValue: str
  * que el formulario traía son los de la cámara anterior y no deben pisar los
  * de la nueva.
  */
-async function upsertCamera(ownerUserId: string, maker: string | null, model: string | null, details: CameraDetails) {
+async function upsertCamera(ownerUserId: string, maker: string | null, model: string | null, details: CameraDetails, current: number | null = null) {
   if (!maker && !model) return null;
 
   const supabase = await createServerSupabaseClient();
+  const { data: same, error: lookupError } = await supabase
+    .from("cameras")
+    .select("id")
+    .eq("owner_user_id", ownerUserId)
+    .eq("match_key", gearKey(maker, model));
+  if (lookupError) throw lookupError;
+
+  const existing = pickPiece(same || [], current);
+  if (existing !== null) {
+    if (Object.keys(details).length > 0) {
+      const { error } = await supabase
+        .from("cameras")
+        .update(details)
+        .eq("owner_user_id", ownerUserId)
+        .eq("id", existing);
+      if (error) throw error;
+    }
+    return existing;
+  }
+
   const { data, error } = await supabase
     .from("cameras")
-    .upsert(
-      {
-        owner_user_id: ownerUserId,
-        maker,
-        model,
-        ...details
-      },
-      { onConflict: "owner_user_id,maker,model" }
-    )
+    .insert({ owner_user_id: ownerUserId, maker, model, ...details })
     .select("id")
     .single();
 
   if (error) throw error;
   return data.id;
+}
+
+/** La cámara que el rollo tiene hoy, para no cambiarla por otra igual. */
+async function rollCameraId(ownerUserId: string, code: string) {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("rolls")
+    .select("camera_id")
+    .eq("owner_user_id", ownerUserId)
+    .eq("code", code)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.camera_id ?? null;
 }
 
 /**
@@ -261,7 +287,7 @@ async function updateRoll(profile: ApprovedProfile, originalCode: string, formDa
     plan.film
       ? resolveFilmStock(nullable(after.manufacturer), nullable(after.filmStock), toCount(nullable(after.iso), 1), toFilmType(nullable(after.filmType)))
       : null,
-    plan.camera ? upsertCamera(profile.userId, nullable(after.maker), nullable(after.modelName), plan.cameraDetails) : null,
+    plan.camera ? upsertCamera(profile.userId, nullable(after.maker), nullable(after.modelName), plan.cameraDetails, await rollCameraId(profile.userId, originalCode)) : null,
     plan.dev ? upsertLab(nullable(after.dev)) : null,
     plan.scan ? upsertLab(nullable(after.scan)) : null
   ]);
