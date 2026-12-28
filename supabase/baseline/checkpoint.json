@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-27",
+  "recordedAt": "2026-12-28",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "367faa09b83872735ba940c3238aec683c4fcb11",
-  "latestMigration": "20261227010000_gear_twins_and_merge.sql",
+  "sourceBaseCommit": "5ad286e585ce00ae2b6955614d7ea4548124b571",
+  "latestMigration": "20261227020000_roll_link_id.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 623322,
-      "sha256": "a0f517c39a5771cfee4f022f8c48668ef94016f942f5272b0edcff6493c99a0b"
+      "bytes": 623605,
+      "sha256": "08f5dd51c712163827ff5254c0a1339414cfd174c2023a3d199ad7d59d05e769"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

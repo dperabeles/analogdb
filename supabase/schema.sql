@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-27.
+-- Structure of production (public + app_private) captured 2026-12-28.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -10366,7 +10366,7 @@ CREATE TABLE IF NOT EXISTS "public"."rolls" (
     "lens_id" bigint,
     "marked_to_develop_at" timestamp with time zone,
     "last_reminder_sent_at" timestamp with time zone,
-    "client_uuid" "uuid",
+    "client_uuid" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "expiration_year" integer,
     "expiration_date" "public"."film_expiration_date",
     "camera_snapshot" "jsonb",
@@ -10394,6 +10394,10 @@ ALTER TABLE "public"."rolls" OWNER TO "postgres";
 
 
 COMMENT ON COLUMN "public"."rolls"."marked_to_develop_at" IS 'Timestamp when status was set to to_develop. Auto-managed by trigger. Used by check-overdue-rolls cron.';
+
+
+
+COMMENT ON COLUMN "public"."rolls"."client_uuid" IS 'Permanent id of the film: made by the app when it creates one offline, here otherwise. The QR of a printed label points to it, so it never changes.';
 
 
 
@@ -11231,7 +11235,8 @@ CREATE OR REPLACE VIEW "public"."rolls_flat" WITH ("security_invoker"='true') AS
         CASE
             WHEN ("l"."id" IS NULL) THEN ("r"."lens_snapshot" ->> 'nickname'::"text")
             ELSE "l"."nickname"
-        END AS "LENS NICKNAME"
+        END AS "LENS NICKNAME",
+    "r"."client_uuid" AS "CLIENT UUID"
    FROM (((((("public"."rolls" "r"
      LEFT JOIN "public"."film_stocks" "fs" ON (("fs"."id" = "r"."film_stock_id")))
      LEFT JOIN "public"."cameras" "c" ON (("c"."id" = "r"."camera_id")))
