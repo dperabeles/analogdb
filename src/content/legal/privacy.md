@@ -1,6 +1,6 @@
 # Aviso de Privacidad — Analog Archive
 
-**Última actualización:** 26 de diciembre de 2026 · en vigor desde el 26 de diciembre de 2026
+**Última actualización:** 29 de diciembre de 2026 · en vigor desde el 29 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -164,7 +164,7 @@ Cerrar sesión o eliminar la cuenta revoca todo procesamiento futuro. Procesamie
 ### 6.7 · No discriminación
 No te discriminaremos (rechazo de servicio, precios distintos, calidad degradada) por ejercer cualquiera de estos derechos.
 
-Para ejercer cualquiera de estos derechos puedes hacerlo directamente desde la app o escribirnos a **legal@analog-archive.com** con el asunto `[PRIVACIDAD]`. Respondemos dentro de **20 días hábiles** conforme al Artículo 32 de la LFPDPPP.
+Para ejercer cualquiera de estos derechos puedes hacerlo directamente desde la app o escribirnos a **legal@analog-archive.com** con el asunto `[PRIVACIDAD]`. Respondemos dentro de **20 días hábiles** conforme al Artículo 31 de la LFPDPPP.
 
 ---
 
@@ -336,7 +336,7 @@ Ofrecemos **múltiples mecanismos** para que ejerzas tus derechos sobre tus dato
 ### 12.2 · Tiempos de respuesta
 
 - **Solicitudes simples** (vía botones in-app): inmediatas
-- **Solicitudes por correo:** respondemos dentro de **20 días hábiles** (conforme LFPDPPP Art. 32)
+- **Solicitudes por correo:** respondemos dentro de **20 días hábiles** (conforme LFPDPPP Art. 31)
 - **Solicitudes GDPR:** dentro de **1 mes** (Art. 12(3) GDPR)
 - **Solicitudes CCPA:** dentro de **45 días** (extensible a 90 días en casos complejos con aviso)
 
@@ -419,14 +419,13 @@ Como titular de los datos, tienes derecho a **Acceder, Rectificar, Cancelar u Op
 - Directamente desde la sección "Cuenta" de la aplicación (exportación, edición y eliminación de cuenta)
 - Mediante solicitud por escrito a `legal@analog-archive.com`
 
-Responderemos dentro de un plazo máximo de **20 días hábiles** conforme al Artículo 32 de la LFPDPPP.
+Responderemos dentro de un plazo máximo de **20 días hábiles** conforme al Artículo 31 de la LFPDPPP.
 
 ### 15.5 · Autoridad reguladora
 
-El **Instituto Nacional de Transparencia, Acceso a la Información y Protección de Datos Personales (INAI)** es la autoridad responsable de vigilar el cumplimiento de la LFPDPPP en México. Si consideras que tu derecho de protección de datos personales ha sido vulnerado, puedes acudir al INAI:
+La **Secretaría Anticorrupción y Buen Gobierno** es la autoridad responsable de vigilar el cumplimiento de la LFPDPPP en México. Si consideras que tu derecho de protección de datos personales ha sido vulnerado, puedes acudir a ella:
 
-- **Web:** https://home.inai.org.mx
-- **Teléfono INAI:** (55) 5004 2400 / 800 835 4324
+- **Web:** https://www.gob.mx/buengobierno
 
 ### 15.6 · Transferencias internacionales bajo LFPDPPP
 
@@ -454,7 +453,7 @@ Cambios menores (correcciones tipográficas, aclaraciones, actualizaciones de UR
 
 ## 17 · Jurisdicción
 
-Este aviso se rige por las leyes de los **Estados Unidos Mexicanos**. Cualquier disputa será resuelta en los tribunales competentes de **Monterrey, Nuevo León, México**, salvo que la legislación aplicable disponga lo contrario por tu jurisdicción de residencia (GDPR, CCPA, LGPD, PIPEDA, según aplique). Los usuarios consumidores mexicanos conservan su derecho de presentar quejas ante PROFECO o el INAI según corresponda.
+Este aviso se rige por las leyes de los **Estados Unidos Mexicanos**. Cualquier disputa será resuelta en los tribunales competentes de **Monterrey, Nuevo León, México**, salvo que la legislación aplicable disponga lo contrario por tu jurisdicción de residencia (GDPR, CCPA, LGPD, PIPEDA, según aplique). Los usuarios consumidores mexicanos conservan su derecho de presentar quejas ante PROFECO o la Secretaría Anticorrupción y Buen Gobierno según corresponda.
 
 ---
 
@@ -494,7 +493,7 @@ Este Aviso de Privacidad está disponible en **español de México** como idioma
 | Reporte de incidente de seguridad | legal@analog-archive.com | `[SEGURIDAD]` |
 | Soporte técnico, dudas generales | hello@analog-archive.com | `[SOPORTE]` |
 
-Respondemos comunicaciones legales y de privacidad dentro de **20 días hábiles** conforme al Artículo 32 de la LFPDPPP.
+Respondemos comunicaciones legales y de privacidad dentro de **20 días hábiles** conforme al Artículo 31 de la LFPDPPP.
 
 ---
 

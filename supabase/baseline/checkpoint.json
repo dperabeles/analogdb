@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
-  "recordedAt": "2026-12-28",
+  "recordedAt": "2026-12-29",
   "productionRef": "dqjjxxqruxxfsfoejdzl",
-  "sourceBaseCommit": "5ad286e585ce00ae2b6955614d7ea4548124b571",
-  "latestMigration": "20261227020000_roll_link_id.sql",
+  "sourceBaseCommit": "b86a1f4171881739ca482e857c6d78ebb123e296",
+  "latestMigration": "20261229010000_app_is_admin_self_only.sql",
   "files": [
     {
       "path": "supabase/schema.sql",
-      "bytes": 623605,
-      "sha256": "08f5dd51c712163827ff5254c0a1339414cfd174c2023a3d199ad7d59d05e769"
+      "bytes": 622876,
+      "sha256": "2506393996e14cf871f8b8a9789e37df18120ca7288a625a38b2d0d3c15b696a"
     },
     {
       "path": "supabase/baseline/prerequisites.sql",

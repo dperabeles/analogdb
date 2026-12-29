@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-28.
+-- Structure of production (public + app_private) captured 2026-12-29.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -6030,13 +6030,9 @@ CREATE OR REPLACE FUNCTION "public"."app_is_admin"("p_user_id" "uuid" DEFAULT "a
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-                                                                                        select exists(
-                                                                                            select 1
-                                                                                                from user_roles ur
-                                                                                                    where ur.user_id = p_user_id
-                                                                                                          and ur.role = 'admin'
-                                                                                                            );
-                                                                                                            $$;
+  select (auth.uid() is null or p_user_id = auth.uid())
+     and exists (select 1 from user_roles ur where ur.user_id = p_user_id and ur.role = 'admin');
+$$;
 
 
 ALTER FUNCTION "public"."app_is_admin"("p_user_id" "uuid") OWNER TO "postgres";
@@ -14235,7 +14231,6 @@ GRANT ALL ON FUNCTION "public"."app_is_admin"("p_user_id" "uuid") TO "analog_pro
 
 REVOKE ALL ON FUNCTION "public"."app_is_founder"("p_user_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."app_is_founder"("p_user_id" "uuid") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
-GRANT ALL ON FUNCTION "public"."app_is_founder"("p_user_id" "uuid") TO "authenticated";
 
 
 
