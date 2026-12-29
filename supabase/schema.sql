@@ -6030,13 +6030,9 @@ CREATE OR REPLACE FUNCTION "public"."app_is_admin"("p_user_id" "uuid" DEFAULT "a
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-                                                                                        select exists(
-                                                                                            select 1
-                                                                                                from user_roles ur
-                                                                                                    where ur.user_id = p_user_id
-                                                                                                          and ur.role = 'admin'
-                                                                                                            );
-                                                                                                            $$;
+  select (auth.uid() is null or p_user_id = auth.uid())
+     and exists (select 1 from user_roles ur where ur.user_id = p_user_id and ur.role = 'admin');
+$$;
 
 
 ALTER FUNCTION "public"."app_is_admin"("p_user_id" "uuid") OWNER TO "postgres";
