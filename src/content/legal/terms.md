@@ -1,6 +1,6 @@
 # Términos de Servicio — Analog Archive
 
-**Última actualización:** 26 de diciembre de 2026 · en vigor desde el 26 de diciembre de 2026
+**Última actualización:** 29 de diciembre de 2026 · en vigor desde el 29 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -243,7 +243,7 @@ El servicio puede contener enlaces a sitios web, recursos o servicios de tercero
 - Apple App Store, Google Play Store
 - Sign in with Apple, Sign in with Google
 - Instagram, otras redes sociales donde el operador tenga presencia oficial
-- Sitios de autoridades regulatorias (INAI, PROFECO, etc.)
+- Sitios de autoridades regulatorias (Secretaría Anticorrupción y Buen Gobierno, PROFECO, etc.)
 - Documentación de proveedores de servicio (Supabase, Sentry, Firebase, etc.)
 
 **No somos responsables del contenido, prácticas de privacidad, términos de servicio ni disponibilidad de estos sitios o servicios de terceros.** Debes revisar los términos y políticas de privacidad de cada sitio externo antes de usarlo.
@@ -508,7 +508,7 @@ Cambios menores (correcciones tipográficas, aclaraciones, actualizaciones de fe
 | Solicitud de eliminación de cuenta | legal@analog-archive.com | `[ELIMINACIÓN]` |
 | Solicitud de exportación de datos | legal@analog-archive.com | `[EXPORTACIÓN]` |
 
-Respondemos comunicaciones legales dentro de **20 días hábiles** conforme al Artículo 32 de la LFPDPPP.
+Respondemos comunicaciones legales dentro de **20 días hábiles** conforme al Artículo 31 de la LFPDPPP.
 
 ---
 

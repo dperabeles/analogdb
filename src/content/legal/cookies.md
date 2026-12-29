@@ -1,6 +1,6 @@
 # Política de Cookies — Analog Archive
 
-**Última actualización:** 20 de noviembre de 2026
+**Última actualización:** 29 de diciembre de 2026
 **Idioma de referencia:** Español (México) — versión en inglés disponible bajo petición.
 
 ---
@@ -210,7 +210,7 @@ Si tienes preguntas sobre nuestro uso de cookies o quieres ejercer derechos rela
 - **Soporte general:** hello@analog-archive.com
 - **Sitio web:** https://analog-archive.com
 
-Respondemos solicitudes relacionadas con privacidad y cookies dentro de **20 días hábiles** conforme al Artículo 32 de la LFPDPPP.
+Respondemos solicitudes relacionadas con privacidad y cookies dentro de **20 días hábiles** conforme al Artículo 31 de la LFPDPPP.
 
 ---
 
