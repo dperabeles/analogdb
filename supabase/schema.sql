@@ -14235,7 +14235,6 @@ GRANT ALL ON FUNCTION "public"."app_is_admin"("p_user_id" "uuid") TO "analog_pro
 
 REVOKE ALL ON FUNCTION "public"."app_is_founder"("p_user_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."app_is_founder"("p_user_id" "uuid") TO "service_role"; -- secret-scan: allow (Postgres role name in a grant, no value)
-GRANT ALL ON FUNCTION "public"."app_is_founder"("p_user_id" "uuid") TO "authenticated";
 
 
 
