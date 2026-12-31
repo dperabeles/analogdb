@@ -1,4 +1,4 @@
--- Deleting read inbox notices: only read ones, only your own, and a deleted
+-- Deleting read inbox notices: only read ones (policies included), only your own, and a deleted
 -- notice comes back only when there is something new. Run after
 -- inbox_helpers.sql, inside BEGIN / ROLLBACK.
 -- T0 = 2026-11-01 15:00Z (09:00 in Mexico City).
@@ -77,7 +77,7 @@ begin
   perform pg_temp.espera_error('select public.inbox_dismiss_read()', '42501');
   perform pg_temp.yo();
 
-  -- policy_needs_open: read (mark all) but never opened stays; opened goes; the row is kept.
+  -- policy_needs_read: unread stays, by its id and with the rest; read goes, opened or not; the row is kept.
   update public.profiles set created_at = now() - interval '1 day' where user_id in (a, adm);
   perform pg_temp.buzon_admin(adm);
   perform pg_temp.como(adm);
@@ -85,10 +85,36 @@ begin
            'https://analog-archive.com/privacy', (now() at time zone 'America/Mexico_City')::date + 5);
   perform pg_temp.yo();
   np := (select id from public.inbox_notices where owner_user_id = a and policy_id = pol);
-  update public.inbox_notices set read_at = now() where id = np;
-  assert pg_temp.dismiss(a, array[np]) = 0, 'policy: read but not opened stays';
-  update public.inbox_notices set first_opened_at = now() where id = np;
-  assert pg_temp.dismiss(a, array[np]) = 1, 'policy: opened can go';
+  assert pg_temp.dismiss(a, array[np]) = 0, 'policy: unread stays';
+  perform pg_temp.como(a);
+  perform public.inbox_dismiss_read();
+  perform pg_temp.yo();
+  assert (select dismissed_at is null from public.inbox_notices where id = np), 'policy: unread stays with delete read';
+  assert pg_temp.dismiss(b, array[np]) = 0, 'policy: not for another account';
+  -- Unread stays even if it were ever closed as resolved.
+  update public.inbox_notices set resolved_at = now() where id = np;
+  assert pg_temp.dismiss(a, array[np]) = 0, 'policy: resolved but unread stays';
+  perform pg_temp.como(a);
+  perform public.inbox_dismiss_read();
+  perform pg_temp.yo();
+  assert (select dismissed_at is null from public.inbox_notices where id = np), 'policy: resolved but unread stays with delete read';
+  update public.inbox_notices set resolved_at = null where id = np;
+  perform pg_temp.como(a);
+  perform public.inbox_mark_all_read();
+  v := public.inbox_dismiss_read();
+  perform pg_temp.yo();
+  assert v >= 1, 'policy: mark all read and delete read take it, got ' || v;
+  assert (select dismissed_at is not null and read_at is not null and shown_at is not null and first_opened_at is null
+          from public.inbox_notices where id = np), 'policy: gone, with when it was shown and read';
+  assert not exists (select 1 from jsonb_array_elements(app_private.inbox_payload(a, now()) -> 'notices') e
+                     where e ->> 'id' = np::text), 'policy: leaves the list';
+  perform app_private.inbox_cleanup(a, now() + interval '200 days');
+  assert exists (select 1 from public.inbox_notices where id = np), 'policy: row kept as proof, never opened';
+  update public.inbox_notices set dismissed_at = null where id = np;
+  assert pg_temp.dismiss(b, array[np]) = 0, 'policy: read, still not for another account';
+  assert pg_temp.dismiss(a, array[np]) = 1, 'policy: read and never opened goes by its id';
+  update public.inbox_notices set dismissed_at = null, first_opened_at = now() where id = np;
+  assert pg_temp.dismiss(a, array[np]) = 1, 'policy: opened can go too';
   perform app_private.inbox_cleanup(a, now() + interval '200 days');
   assert exists (select 1 from public.inbox_notices where id = np), 'policy: row kept as proof';
 
