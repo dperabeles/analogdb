@@ -1,4 +1,4 @@
--- Structure of production (public + app_private) captured 2026-12-29.
+-- Structure of production (public + app_private) captured 2026-12-31.
 -- No rows, credentials, Auth settings, cron rows or Storage files.
 -- Historical migrations are provenance, NOT a list to replay after this file.
 -- Rebuild with tools/database/rebuild-local.mjs; prerequisites and Auth links are separate.
@@ -7570,8 +7570,7 @@ begin
   update public.inbox_notices n
      set dismissed_at = now()
    where n.owner_user_id = v_uid and n.id = any (p_ids)
-     and n.dismissed_at is null and (n.read_at is not null or n.resolved_at is not null)
-     and (n.kind <> 'policy_change' or n.first_opened_at is not null);
+     and n.dismissed_at is null and (n.read_at is not null or (n.resolved_at is not null and n.kind <> 'policy_change'));
   get diagnostics v_count = row_count;
   return v_count;
 end;
@@ -7611,9 +7610,8 @@ begin
   update public.inbox_notices n
      set dismissed_at = now()
    where n.owner_user_id = v_uid
-     and n.dismissed_at is null and (n.read_at is not null or n.resolved_at is not null)
-     and n.shown_at is not null
-     and (n.kind <> 'policy_change' or n.first_opened_at is not null);
+     and n.dismissed_at is null and (n.read_at is not null or (n.resolved_at is not null and n.kind <> 'policy_change'))
+     and n.shown_at is not null;
   get diagnostics v_count = row_count;
   return v_count;
 end;
